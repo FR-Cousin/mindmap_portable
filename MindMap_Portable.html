@@ -762,7 +762,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="12" cy="21" r="2"/><path d="m6 7 4 3m4 0 4-3m-6 8v4"/></svg>
         <span>Exploration</span>
       </button>
-      <button type="button" class="tool-button" id="autoArrangeBtn" aria-label="Réorganiser la carte" title="Réorganiser : les plus connectées au centre · Ctrl+Z pour annuler">
+      <button type="button" class="tool-button" id="autoArrangeBtn" aria-label="Réorganiser la carte" title="Réorganiser : les plus connectées au centre, moins de croisements · Ctrl+Z pour annuler">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 5V3m0 18v-2M5 12H3m18 0h-2M7 7 5 5m14 14-2-2M7 17l-2 2M19 5l-2 2"/><path d="m10 4 2-2 2 2m6 6 2 2-2 2M14 20l-2 2-2-2M4 14l-2-2 2-2"/></svg>
       </button>
       <button class="tool-button" id="fitBtn" title="Cadrer toute la carte (F)">
@@ -2071,14 +2071,14 @@
     applyNodeVisibility();
   }
 
-  function nodeAnchor(node, towardNode) {
-    const a = { x: node.x + node.width / 2, y: node.y + getNodeHeight(node) / 2 };
-    const b = towardNode ? { x: towardNode.x + towardNode.width / 2, y: towardNode.y + getNodeHeight(towardNode) / 2 } : previewPoint;
+  function nodeAnchor(node, towardNode, heightOf = getNodeHeight) {
+    const a = { x: node.x + node.width / 2, y: node.y + heightOf(node) / 2 };
+    const b = towardNode ? { x: towardNode.x + towardNode.width / 2, y: towardNode.y + heightOf(towardNode) / 2 } : previewPoint;
     if (!b) return a;
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const halfW = node.width / 2;
-    const halfH = getNodeHeight(node) / 2;
+    const halfH = heightOf(node) / 2;
     if (dx === 0 && dy === 0) return a;
     const tx = halfW / Math.max(Math.abs(dx), 0.001);
     const ty = halfH / Math.max(Math.abs(dy), 0.001);
@@ -2094,9 +2094,9 @@
     return Math.max(node.height || 72, 28 + textLines * fontSize * 1.36 + (node.image ? 150 : 0) + (node.eventTitle || node.eventAt ? 44 : 0));
   }
 
-  function edgeGeometry(source, target) {
-    const p1 = nodeAnchor(source, target);
-    const p2 = nodeAnchor(target, source);
+  function edgeGeometry(source, target, heightOf = getNodeHeight) {
+    const p1 = nodeAnchor(source, target, heightOf);
+    const p2 = nodeAnchor(target, source, heightOf);
     const dx = p2.x - p1.x;
     const bend = Math.max(60, Math.abs(dx) * .45);
     const c1 = { x: p1.x + Math.sign(dx || 1) * bend, y: p1.y };
@@ -2310,10 +2310,10 @@
     return makeRoute(commands, route.p1, route.p2, 'interrupted');
   }
 
-  function getEdgeRoute(source, target, scene = getRoutingScene()) {
+  function getEdgeRoute(source, target, scene = getRoutingScene(), heightOf = getNodeHeight) {
     const key = JSON.stringify([source.id, target.id]);
     if (scene.routes.has(key)) return scene.routes.get(key);
-    const { p1, p2, c1, c2 } = edgeGeometry(source, target);
+    const { p1, p2, c1, c2 } = edgeGeometry(source, target, heightOf);
     let route = makeRoute([['M', p1.x, p1.y], ['C', c1.x, c1.y, c2.x, c2.y, p2.x, p2.y]], p1, p2);
     const blocking = scene.rects.map(rect => expandRoutingRect(rect, rect.id === source.id || rect.id === target.id ? -.5 : 12));
     if (!routeIsClear(route, blocking)) {
@@ -3990,8 +3990,184 @@
   }
 
 
-  // Each connected group has a central hub and concentric branches. Bounding
-  // circles reserve enough space for the actual label dimensions and handles.
+  // Detect crossings and long, almost coincident stretches, excluding a mere
+  // shared endpoint. This also works on the flattened curves used by the SVG.
+  function layoutLinkConflict(a, b, c, d) {
+    if (Math.max(a.x, b.x) + 8 < Math.min(c.x, d.x) || Math.max(c.x, d.x) + 8 < Math.min(a.x, b.x)
+      || Math.max(a.y, b.y) + 8 < Math.min(c.y, d.y) || Math.max(c.y, d.y) + 8 < Math.min(a.y, b.y)) return 0;
+    const ux = b.x - a.x, uy = b.y - a.y, vx = d.x - c.x, vy = d.y - c.y;
+    const cross = ux * vy - uy * vx, cx = c.x - a.x, cy = c.y - a.y;
+    if (Math.abs(cross) > .001) {
+      const t = (cx * vy - cy * vx) / cross, s = (cx * uy - cy * ux) / cross;
+      if (t > .001 && t < .999 && s > .001 && s < .999) return 2;
+    }
+    const length = Math.hypot(ux, uy), otherLength = Math.hypot(vx, vy);
+    if (length < 32 || otherLength < 32 || Math.abs(ux * vx + uy * vy) < .98 * length * otherLength) return 0;
+    const start = (cx * ux + cy * uy) / length, end = start + (vx * ux + vy * uy) / length;
+    const overlap = Math.min(length, Math.max(start, end)) - Math.max(0, Math.min(start, end));
+    return overlap > 32 && Math.abs(cx * uy - cy * ux) / length < 8 ? 1 : 0;
+  }
+
+  // Compare a few finalists with the actual obstacle-avoiding curves. Explicit
+  // heights avoid reading the DOM for hypothetical positions or hidden cards.
+  function layoutRouteScore(ids, links, points, sizes) {
+    const nodes = ids.map((id, i) => ({ id, x: points[i].x - sizes[i].width / 2,
+      y: points[i].y - sizes[i].height / 2, ...sizes[i] }));
+    const rects = nodes.map(node => routingRect(node, node.height));
+    const scene = { rects, byId: new Map(rects.map(rect => [rect.id, rect])), routes: new Map() };
+    let score = 0;
+    const paths = links.map(([a, b]) => {
+      const route = getEdgeRoute(nodes[a], nodes[b], scene, node => node.height);
+      score += route.kind === 'interrupted' ? 100000 : route.kind === 'detour' ? 250 : 0;
+      const segments = [];
+      for (const piece of route.pieces) for (let i = 1; i < piece.length; i++) {
+        segments.push([piece[i - 1], piece[i]]);
+        score += Math.hypot(piece[i].x - piece[i - 1].x, piece[i].y - piece[i - 1].y) * .04;
+      }
+      return segments;
+    });
+    for (let i = 0; i < links.length; i++) for (let j = i + 1; j < links.length; j++) {
+      const common = links[i].find(id => links[j].includes(id));
+      const joint = common === undefined ? null : expandRoutingRect(rects[common], 32);
+      let crossing = false, overlap = false;
+      for (const [a, b] of paths[i]) {
+        if (joint && routingPointInside(routingMidpoint(a, b), joint)) continue;
+        for (const [c, d] of paths[j]) {
+          if (joint && routingPointInside(routingMidpoint(c, d), joint)) continue;
+          const conflict = layoutLinkConflict(a, b, c, d);
+          crossing ||= conflict === 2; overlap ||= conflict === 1;
+          if (crossing && overlap) break;
+        }
+        if (crossing && overlap) break;
+      }
+      score += (crossing ? 10000 : 0) + (overlap ? 4500 : 0);
+    }
+    return score;
+  }
+
+  // Keep the hub and radial levels, but order each ring using ALL connections,
+  // including links between branches. Bounded local searches stay deterministic.
+  function refineLayoutGroup(ids, adjacent, positions, layers, byId, heights) {
+    const indices = new Map(ids.map((id, i) => [id, i]));
+    const sizes = ids.map(id => ({ width: byId.get(id).width, height: heights.get(id) || 72 }));
+    const neighbors = ids.map(id => [...adjacent.get(id)].map(next => indices.get(next)));
+    const links = neighbors.flatMap((list, i) => list.filter(j => j > i).map(j => [i, j]));
+    if (!links.length) return positions;
+    const rings = [...layers.values()].map(ring => ring.map(id => indices.get(id)));
+    const initial = ids.map(id => ({ ...positions.get(id) }));
+    const copy = points => points.map(point => ({ ...point }));
+    const rect = (points, i, margin = 0) => ({ left: points[i].x - sizes[i].width / 2 - margin,
+      right: points[i].x + sizes[i].width / 2 + margin, top: points[i].y - sizes[i].height / 2 - margin,
+      bottom: points[i].y + sizes[i].height / 2 + margin });
+    // For a move, only incident links and the two moved obstacles need scoring.
+    const score = (points, moved = null) => {
+      const changed = moved && new Set(moved);
+      const affected = links.map(([a, b]) => !changed || changed.has(a) || changed.has(b));
+      const boxes = points.map((_, i) => rect(points, i, 22));
+      let cost = 0;
+      for (const i of moved || indices.values()) for (let j = 0; j < ids.length; j++) {
+        if (i === j || (j < i && (!changed || changed.has(j)))) continue;
+        const dx = Math.min(boxes[i].right, boxes[j].right) - Math.max(boxes[i].left, boxes[j].left);
+        const dy = Math.min(boxes[i].bottom, boxes[j].bottom) - Math.max(boxes[i].top, boxes[j].top);
+        if (dx > 0 && dy > 0) cost += 1000000 + Math.min(dx, dy) * 1000;
+      }
+      for (let e = 0; e < links.length; e++) {
+        const [a, b] = links[e];
+        if (affected[e]) cost += Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y) * .05;
+        for (const i of affected[e] || !moved ? indices.values() : moved) {
+          if (i !== a && i !== b && routingIntersection(points[a], points[b], boxes[i])) cost += 9000;
+        }
+      }
+      for (let e = 0; e < links.length; e++) if (affected[e]) {
+        const [a, b] = links[e];
+        for (let f = 0; f < links.length; f++) {
+          if (e === f || (f < e && affected[f])) continue;
+          const [c, d] = links[f];
+          if (a === c || a === d || b === c || b === d) continue;
+          const conflict = layoutLinkConflict(points[a], points[b], points[c], points[d]);
+          cost += conflict === 2 ? 10000 : conflict === 1 ? 4500 : 0;
+        }
+      }
+      return cost;
+    };
+    const improve = seed => {
+      const points = copy(seed);
+      let budget = Math.max(24, Math.min(1400, Math.floor(220000 / Math.max(1, ids.length + links.length))));
+      const reserve = Math.min(ids.length * 2, Math.floor(budget / 4));
+      for (let pass = 0; pass < 4 && budget > reserve; pass++) {
+        let improved = false;
+        for (const ring of rings) {
+          const order = ring.slice().sort((a, b) => Math.atan2(points[a].y, points[a].x) - Math.atan2(points[b].y, points[b].x));
+          // Nearby swaps first, then more distant ones to untangle whole branches.
+          for (let step = 1; step <= Math.floor(order.length / 2) && budget > reserve; step++) {
+            for (let k = 0; k < order.length && budget-- > reserve; k++) {
+              const a = order[k], b = order[(k + step) % order.length], moved = [a, b];
+              const before = score(points, moved);
+              [points[a], points[b]] = [points[b], points[a]];
+              if (score(points, moved) + .01 < before) improved = true;
+              else [points[a], points[b]] = [points[b], points[a]];
+            }
+          }
+        }
+        if (!improved) break;
+      }
+      // Small angular adjustments open up congested corridors without changing
+      // rings or letting cards overlap. The central hub never moves.
+      for (const ring of rings) for (const i of ring) {
+        if (budget <= 0) break;
+        for (const turn of [-.09, .09]) {
+          if (budget-- <= 0) break;
+          const before = score(points, [i]), point = points[i];
+          points[i] = { x: point.x * Math.cos(turn) - point.y * Math.sin(turn),
+            y: point.x * Math.sin(turn) + point.y * Math.cos(turn) };
+          if (score(points, [i]) + .01 >= before) points[i] = point;
+        }
+      }
+      return points;
+    };
+    const barycentric = copy(initial);
+    for (const ring of rings) {
+      const angle = i => Math.atan2(initial[i].y, initial[i].x);
+      const aim = i => {
+        let x = 0, y = 0;
+        for (const j of neighbors[i]) {
+          const length = Math.hypot(initial[j].x, initial[j].y);
+          if (length) { x += initial[j].x / length; y += initial[j].y / length; }
+        }
+        return Math.hypot(x, y) > .001 ? Math.atan2(y, x) : angle(i);
+      };
+      const slots = ring.slice().sort((a, b) => angle(a) - angle(b));
+      ring.slice().sort((a, b) => aim(a) - aim(b) || a - b).forEach((id, i) => { barycentric[id] = { ...initial[slots[i]] }; });
+    }
+    const candidates = [];
+    for (const seed of [initial, improve(initial), improve(barycentric)]) for (const turn of [0, Math.PI / 6, Math.PI / 3, Math.PI / 2]) {
+      const points = seed.map(p => ({ x: p.x * Math.cos(turn) - p.y * Math.sin(turn), y: p.x * Math.sin(turn) + p.y * Math.cos(turn) }));
+      let compact = 0;
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        // Leave more breathing room where many links meet, including handles.
+        const gap = 56 + Math.min(28, (neighbors[i].length + neighbors[j].length) * 2);
+        const dx = Math.abs(points[i].x - points[j].x), dy = Math.abs(points[i].y - points[j].y);
+        compact = Math.max(compact, Math.min(dx > .001 ? ((sizes[i].width + sizes[j].width) / 2 + gap) / dx : Infinity,
+          dy > .001 ? ((sizes[i].height + sizes[j].height) / 2 + gap) / dy : Infinity));
+      }
+      for (const point of points) { point.x *= compact || 1; point.y *= compact || 1; }
+      candidates.push({ points, cost: score(points) });
+    }
+    const original = candidates[0];
+    candidates.sort((a, b) => a.cost - b.cost);
+    // Exact routing is intentionally limited on very large/dense groups; they
+    // still benefit from link-aware ordering and obstacle/crossing penalties.
+    const finalists = ids.length <= 70 && links.length <= 120 ? [...new Set([original, ...candidates.slice(0, 4)])] : [];
+    let best = candidates[0], bestCost = Infinity;
+    for (const candidate of finalists) {
+      const cost = layoutRouteScore(ids, links, candidate.points, sizes);
+      if (cost < bestCost) { best = candidate; bestCost = cost; }
+    }
+    return new Map(ids.map((id, i) => [id, best.points[i]]));
+  }
+
+  // Each connected group keeps its central hub and concentric branches. Refine
+  // their order and spacing before packing independent groups onto the canvas.
   function automaticLayout(nodes, edges, heights) {
     if (!nodes.length) return new Map();
     const byId = new Map(nodes.map(n => [n.id, n]));
@@ -4064,18 +4240,8 @@
         }
         previousRadius = radius; previousSize = largest;
       }
-      // Tighten the circular construction using the real rectangular boxes.
-      // One common factor preserves branch angles and the central hub.
-      let compact = 0;
-      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
-        const a = ids[i], b = ids[j], pa = positions.get(a), pb = positions.get(b);
-        const dx = Math.abs(pa.x - pb.x), dy = Math.abs(pa.y - pb.y);
-        const sx = dx > .001 ? ((byId.get(a).width + byId.get(b).width) / 2 + 44) / dx : Infinity;
-        const sy = dy > .001 ? (((heights.get(a) || 72) + (heights.get(b) || 72)) / 2 + 44) / dy : Infinity;
-        compact = Math.max(compact, Math.min(sx, sy));
-      }
-      compact = Math.min(1, compact || 1);
-      const boxes = ids.map(id => ({ id, x: positions.get(id).x * compact - byId.get(id).width / 2, y: positions.get(id).y * compact - (heights.get(id) || 72) / 2, width: byId.get(id).width, height: heights.get(id) || 72 }));
+      const refined = refineLayoutGroup(ids, adjacent, positions, layers, byId, heights);
+      const boxes = ids.map(id => ({ id, x: refined.get(id).x - byId.get(id).width / 2, y: refined.get(id).y - (heights.get(id) || 72) / 2, width: byId.get(id).width, height: heights.get(id) || 72 }));
       const left = Math.min(...boxes.map(b => b.x)), top = Math.min(...boxes.map(b => b.y));
       return { boxes, left, top, width: Math.max(...boxes.map(b => b.x + b.width)) - left, height: Math.max(...boxes.map(b => b.y + b.height)) - top };
     });

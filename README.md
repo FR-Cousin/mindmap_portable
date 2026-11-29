@@ -29,6 +29,10 @@ Ouvrir `MindMap_Portable.html` dans un navigateur. Aucune installation ni connex
   sur le fond pour revenir à la carte entière.
 - Utiliser **Réorganiser**, à droite d’Exploration, pour placer les étiquettes
   les plus connectées au centre de chaque groupe et les extrémités autour.
+  L’ordre des branches tient compte de tous les liens pour réduire les
+  croisements et les tracés superposés. Les zones très connectées disposent
+  de davantage d’espace ; les étiquettes gardent leurs dimensions et ne se
+  chevauchent pas. Certains croisements peuvent subsister sur les cartes denses.
   **Ctrl+Z** annule la réorganisation ; **Ctrl+Y** la rétablit.
 
 ## Sauvegarde et partage
