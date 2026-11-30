@@ -500,9 +500,17 @@
       padding: 7px 9px;
     }
     .panel-button:hover { background: #f5f7fa; }
+    .panel-button:focus-visible, #edgeLabel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .panel-button.primary { border-color: var(--accent); background: var(--accent); color: white; }
     .panel-button.danger { color: var(--danger); }
     .panel-button:disabled { opacity: .45; cursor: default; }
+
+    .connections-panel { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .connections-panel h3 { margin: 0 0 6px; font-size: 12px; }
+    .connections-panel p { margin: 0 0 10px; line-height: 1.5; }
+    .connections-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .connections-list button { width: 100%; text-align: left; overflow-wrap: anywhere; line-height: 1.5; }
+    .connections-list button[aria-pressed="true"] { border-color: var(--accent); background: #eaf0ff; }
 
     .inspector-empty {
       margin-top: 42px;
@@ -548,7 +556,12 @@
       z-index: 30;
     }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #1d9b61; }
+    .status-dot.warning { background: #c77c23; }
     .status-spacer { flex: 1; }
+    .storage-notice { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+    .storage-notice[hidden] { display: none; }
+    .storage-notice p { flex: 1 0 100%; margin: 0; line-height: 1.5; color: #8a4520; }
+    .storage-notice select { min-width: 0; max-width: 100%; font-size: 12px; }
 
     .toast-stack {
       position: fixed;
@@ -572,17 +585,6 @@
     }
     @keyframes toast-in { from { opacity: 0; transform: translateY(5px); } }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      background: rgba(21,31,43,.42);
-      z-index: 200;
-      padding: 20px;
-    }
-    .modal-backdrop.open { display: flex; }
     .modal {
       width: min(430px, 100%);
       background: white;
@@ -593,6 +595,7 @@
     .modal h2 { margin: 0; font-size: 18px; }
     .modal p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0 18px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    #layoutProgress { width: 100%; margin-bottom: 16px; accent-color: var(--accent); }
 
     .sr-only {
       position: absolute !important;
@@ -894,12 +897,19 @@
           <label class="field-label" for="edgeLabel">Nom de la liaison</label>
           <input id="edgeLabel" type="text" maxlength="200" placeholder="Ex. entraîne, dépend de, contient…" />
         </div>
-        <div class="inspector-empty">Le nom apparaît directement au milieu de la liaison. Utilisez <kbd>Suppr</kbd> pour retirer la liaison.</div>
+        <p class="field-hint">Le nom apparaît directement au milieu de la liaison.</p>
+        <button type="button" class="panel-button danger" id="deleteEdgeBtn">Supprimer cette liaison</button>
       </div>
 
       <div id="nothingInspector">
         <div class="inspector-empty">Sélectionnez une étiquette pour modifier son texte, son image, sa couleur et sa largeur.</div>
       </div>
+
+      <section class="connections-panel" aria-labelledby="connectionsTitle">
+        <h3 id="connectionsTitle" tabindex="-1">Liaisons</h3>
+        <p class="field-hint" id="connectionsHint"></p>
+        <ul class="connections-list" id="connectionsList"></ul>
+      </section>
 
       <div class="shortcuts">
         <div class="shortcuts-title">Raccourcis</div>
@@ -919,11 +929,19 @@
   </main>
 
   <footer class="statusbar">
-    <span class="status-dot"></span>
-    <span id="saveStatus">Sauvegarde locale active</span>
+    <span class="status-dot" id="saveStatusDot" aria-hidden="true"></span>
+    <span id="saveStatus" role="status">Initialisation de la sauvegarde…</span>
     <span id="modeStatus">Mode déplacement</span>
     <span class="status-spacer"></span>
     <span id="countStatus">0 étiquette · 0 liaison</span>
+    <div class="storage-notice" id="storageNotice" hidden>
+      <p id="storageMessage" role="status"></p>
+      <button type="button" class="panel-button" id="storageExportBtn">Exporter cette carte</button>
+      <button type="button" class="panel-button" id="storageReloadBtn">Recharger</button>
+      <select id="recoveryCopies" aria-label="Copie de récupération" hidden></select>
+      <button type="button" class="panel-button" id="downloadRecoveryBtn" hidden>Télécharger l’original</button>
+      <button type="button" class="panel-button" id="restartLocalSaveBtn" hidden>Enregistrer cette carte à la place</button>
+    </div>
   </footer>
 </div>
 
@@ -980,16 +998,20 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="newModal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="newModalTitle">
+<dialog class="modal event-dialog" id="newModal" aria-labelledby="newModalTitle">
     <h2 id="newModalTitle">Créer une nouvelle carte ?</h2>
-    <p>La carte actuelle reste enregistrée localement, mais sera remplacée dans l’application. Exportez-la avant si vous souhaitez la conserver sous forme de fichier.</p>
+    <p>La carte actuelle sera remplacée, ainsi que sa sauvegarde locale si celle-ci est active. Pour la conserver, annulez puis utilisez Enregistrer (Ctrl+S) avant de continuer. L’annulation par Ctrl+Z reste possible uniquement pendant cette session.</p>
     <div class="modal-actions">
       <button class="panel-button" id="cancelNewBtn">Annuler</button>
       <button class="panel-button danger" id="confirmNewBtn">Nouvelle carte</button>
     </div>
-  </div>
-</div>
+</dialog>
+<dialog class="modal event-dialog" id="layoutDialog" aria-labelledby="layoutTitle">
+  <h2 id="layoutTitle">Réorganiser la carte</h2>
+  <p id="layoutStatus" role="status">Préparation de la carte…</p>
+  <progress id="layoutProgress" max="100" value="0" aria-label="Progression de la réorganisation"></progress>
+  <div class="modal-actions"><button type="button" class="panel-button" id="cancelLayoutBtn">Annuler</button></div>
+</dialog>
 
 <input type="file" id="importInput" accept=".json,.mindmap.json,application/json" class="sr-only" />
 
@@ -998,11 +1020,16 @@
   'use strict';
 
   const STORAGE_KEY = 'mindmap-portable-v1';
+  const RECOVERY_PREFIX = STORAGE_KEY + ':recovery:';
   const NODE_COLORS = ['#ffffff', '#eaf0ff', '#e9f8ef', '#fff4d9', '#ffe9e7', '#f3ebff', '#e8f7fa', '#f3f4f6', '#fff0f6', '#ecf8df'];
   // Numerical safety only: the canvas has no fixed world dimensions.
   const MIN_ZOOM = 1e-12;
   const MAX_ZOOM = 2.5;
   const HISTORY_LIMIT = 80;
+  const MAX_IMPORT_BYTES = 32 * 1024 * 1024;
+  const MAX_IMPORT_NODES = 2000;
+  const MAX_IMPORT_EDGES = 10000;
+  const LAYOUT_TIMEOUT_MS = 15000;
 
   const el = {
     canvas: document.getElementById('canvasWrap'),
@@ -1075,9 +1102,24 @@
   let connectSourceId = null;
   let previewPoint = null;
   let interaction = null;
+  let edgeRenderFrame = null;
+  const edgeViews = new Map();
+  let connectionPreviewView = null;
   let history = [];
   let future = [];
   let saveTimer = null;
+  let saveDirty = false;
+  let exportedCurrentChanges = false;
+  let savedStorageValue = null;
+  let unreadableStorageValue = null;
+  let localSaveProblem = '';
+  let localSaveReady = false;
+  let ownsStorageLock = false;
+  let releaseStorageLock = null;
+  let storageLockGeneration = 0;
+  const pendingImageLoads = new WeakMap();
+  let mapRevision = 0;
+  let layoutJob = null;
   let textHistoryTimer = null;
   let eventHistoryTimer = null;
   let eventHistoryNodeId = null;
@@ -1109,7 +1151,19 @@
   }
 
   function snapshot() {
-    return cloneData({ nodes: state.nodes, edges: state.edges, view: state.view, timelineZoom: state.timelineZoom });
+    return copyHistoryState(state);
+  }
+
+  function copyHistoryState(map) {
+    // Strings (including image data URLs) are immutable and can be shared.
+    // Copy only mutable containers instead of serializing every image 80 times.
+    return {
+      ...map,
+      nodes: map.nodes.map(node => ({ ...node,
+        ...(node.richText ? { richText: node.richText.map(run => ({ ...run })) } : {}) })),
+      edges: map.edges.map(edge => ({ ...edge })),
+      view: { ...map.view }
+    };
   }
 
   function pushHistory() {
@@ -1124,10 +1178,7 @@
     clearTimeout(eventHistoryTimer); eventHistoryTimer = null;
     clearTimeout(textHistoryTimer); textHistoryTimer = null;
     formatPopup.hidden = true; textSelection = null;
-    state.nodes = cloneData(snap.nodes || []);
-    state.edges = cloneData(snap.edges || []);
-    state.view = cloneData(snap.view || { x: 0, y: 0, scale: 1 });
-    state.timelineZoom = normalizeTimelineZoom(snap.timelineZoom);
+    state = copyHistoryState(snap);
     selected = null;
     selectedNodeIds.clear();
     stopConnectMode();
@@ -1149,23 +1200,75 @@
     restoreSnapshot(snap);
   }
 
+  class MapValidationError extends Error {}
+
+  function validateMapData(data) {
+    const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const fail = message => { throw new MapValidationError(message); };
+    if (!object(data) || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+      fail('Une carte doit contenir les listes « nodes » et « edges ».');
+    }
+    // Legacy maps without a version use the same graph schema; optional fields
+    // are filled by sanitizeImported. Unknown versions must not be downgraded.
+    if (data.version !== undefined && data.version !== 1) fail('Cette version de carte n’est pas prise en charge.');
+    const checkId = (id, ids, label) => {
+      if (typeof id !== 'string' || !id.trim()) fail(label + ' : identifiant manquant ou vide.');
+      if (ids.has(id)) fail(label + ' : identifiant dupliqué.');
+      ids.add(id);
+    };
+    const strings = (item, keys, label) => {
+      for (const key of keys) if (item[key] !== undefined && typeof item[key] !== 'string') fail(label + ' : champ « ' + key + ' » invalide.');
+    };
+    const nodeIds = new Set(), edgeIds = new Set(), pairs = new Set();
+    data.nodes.forEach((node, i) => {
+      const label = 'Étiquette ' + (i + 1);
+      if (!object(node)) fail(label + ' : objet invalide.');
+      checkId(node.id, nodeIds, label);
+      strings(node, ['text', 'image', 'eventTitle', 'eventAt', 'eventEndAt', 'color'], label);
+      for (const key of ['x', 'y', 'width', 'height', 'fontSize']) {
+        if (node[key] === undefined || (key === 'height' && node[key] === null)) continue;
+        if (typeof node[key] !== 'number' || !Number.isFinite(node[key]) || Math.abs(node[key]) > Number.MAX_SAFE_INTEGER) fail(label + ' : dimension ou position invalide.');
+      }
+      if (node.richText != null) {
+        if (!Array.isArray(node.richText) || node.richText.some(run => !object(run) || typeof run.text !== 'string')) fail(label + ' : mise en forme invalide.');
+        if (node.richText.map(run => run.text).join('') !== (node.text || '')) fail(label + ' : le texte et sa mise en forme ne correspondent pas.');
+      }
+    });
+    data.edges.forEach((edge, i) => {
+      const label = 'Liaison ' + (i + 1);
+      if (!object(edge)) fail(label + ' : objet invalide.');
+      checkId(edge.id, edgeIds, label);
+      if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) fail(label + ' : une étiquette référencée est absente.');
+      if (edge.source === edge.target) fail(label + ' : une étiquette ne peut pas être reliée à elle-même.');
+      const pair = JSON.stringify([edge.source, edge.target].sort());
+      if (pairs.has(pair)) fail(label + ' : ces étiquettes sont déjà reliées.');
+      pairs.add(pair);
+      strings(edge, ['label'], label);
+    });
+    strings(data, ['title'], 'Carte');
+    if (data.view !== undefined) {
+      if (!object(data.view)) fail('La vue de la carte est invalide.');
+      for (const key of ['x', 'y', 'scale']) if (data.view[key] !== undefined
+        && (typeof data.view[key] !== 'number' || !Number.isFinite(data.view[key]))) fail('La vue de la carte est invalide.');
+    }
+  }
+
   function sanitizeImported(data) {
-    if (!data || typeof data !== 'object') throw new Error('Fichier non valide.');
-    const nodes = Array.isArray(data.nodes) ? data.nodes : [];
-    const edges = Array.isArray(data.edges) ? data.edges : [];
+    validateMapData(data);
+    const { nodes, edges } = data;
     const safeNodes = nodes.map((n, index) => ({
       id: typeof n.id === 'string' ? n.id : uid('node'),
       x: Number.isFinite(Number(n.x)) ? Number(n.x) : index * 30,
       y: Number.isFinite(Number(n.y)) ? Number(n.y) : index * 30,
       width: Number.isFinite(Number(n.width)) ? clamp(Number(n.width), 120, 1200) : 210,
       height: Number.isFinite(Number(n.height)) && Number(n.height) > 0 ? clamp(Number(n.height), 72, 2000) : null,
-      text: typeof n.text === 'string' ? n.text.slice(0, 10000) : '',
+      text: typeof n.text === 'string' ? n.text : '',
       fontSize: normalizeFontSize(n.fontSize),
       eventTitle: typeof n.eventTitle === 'string' ? n.eventTitle.trim().slice(0, 160) : '',
       eventAt: normalizeEventAt(n.eventAt),
       eventKind: n.eventKind === 'period' ? 'period' : 'instant',
       eventEndAt: normalizeEventAt(n.eventEndAt),
-      richText: sanitizeRichText(n.richText, typeof n.text === 'string' ? n.text.slice(0, 10000) : ''),
+      richText: sanitizeRichText(n.richText, typeof n.text === 'string' ? n.text : ''),
       image: typeof n.image === 'string' && n.image.startsWith('data:image/') ? n.image : '',
       color: NODE_COLORS.includes(n.color) ? n.color : '#ffffff',
       collapsed: Boolean(n.collapsed)
@@ -1199,31 +1302,175 @@
 
   function loadLocal() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      state = sanitizeImported(JSON.parse(raw));
+      savedStorageValue = localStorage.getItem(STORAGE_KEY);
+      if (savedStorageValue !== null) {
+        const data = JSON.parse(savedStorageValue);
+        // A failed local load must never turn into a new, empty autosave.
+        if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error('Sauvegarde non valide.');
+        state = sanitizeImported(data);
+      }
     } catch (error) {
       console.warn('Impossible de charger la sauvegarde locale.', error);
-      showToast('La sauvegarde locale n’a pas pu être chargée.');
+      unreadableStorageValue = savedStorageValue;
+      localSaveProblem = savedStorageValue === null ? 'unavailable' : 'load';
+    }
+    refreshRecoveryCopies();
+    updateLocalSaveStatus();
+  }
+
+  function updateLocalSaveStatus() {
+    const messages = {
+      load: 'La sauvegarde locale est illisible et reste intacte. Téléchargez l’original pour le récupérer. Vous pouvez aussi enregistrer la carte affichée à sa place, après conservation automatique de l’original.',
+      conflict: 'La sauvegarde locale a changé dans un autre onglet. L’enregistrement est suspendu pour ne pas la remplacer. Exportez vos changements avant de recharger.',
+      locked: 'Un autre onglet utilise la sauvegarde locale. Cette carte reste utilisable, mais ses changements doivent être exportés. Fermez l’autre onglet puis rechargez pour activer la sauvegarde.',
+      unavailable: 'Le stockage local est inaccessible. Utilisez Exporter cette carte pour conserver votre travail.',
+      unsupported: 'Ce navigateur ne permet pas de protéger la sauvegarde entre onglets. Utilisez Exporter cette carte pour conserver votre travail.',
+      write: 'La sauvegarde locale a échoué. La copie précédente est conservée. Exportez cette carte pour conserver vos changements.'
+    };
+    el.saveStatus.textContent = localSaveProblem ? 'Sauvegarde locale suspendue'
+      : !localSaveReady ? 'Initialisation de la sauvegarde…'
+      : saveDirty ? 'Modifications en cours…' : 'Sauvegarde locale active';
+    document.getElementById('saveStatusDot').classList.toggle('warning', Boolean(localSaveProblem) || !localSaveReady || saveDirty);
+    const copies = document.getElementById('recoveryCopies');
+    const hasRecovery = copies.options.length > 0;
+    document.getElementById('storageNotice').hidden = !localSaveProblem && !hasRecovery;
+    document.getElementById('storageMessage').textContent = messages[localSaveProblem] || 'Une copie de récupération de votre ancienne sauvegarde est disponible au téléchargement.';
+    document.getElementById('storageReloadBtn').hidden = !localSaveProblem;
+    copies.hidden = !hasRecovery;
+    document.getElementById('downloadRecoveryBtn').hidden = !hasRecovery;
+    const restart = document.getElementById('restartLocalSaveBtn');
+    restart.hidden = localSaveProblem !== 'load';
+    restart.disabled = !ownsStorageLock;
+  }
+
+  function blockLocalSave(problem) {
+    clearTimeout(saveTimer); saveTimer = null;
+    localSaveProblem = problem;
+    updateLocalSaveStatus();
+  }
+
+  function initializeLocalSaving() {
+    // Keep the lock for this page's lifetime so the final flush can be synchronous.
+    // Comparing the raw value also catches writes from older, unlocked versions.
+    const generation = ++storageLockGeneration;
+    if (!navigator.locks?.request) {
+      localSaveReady = true;
+      blockLocalSave(localSaveProblem || 'unsupported');
+      return;
+    }
+    const lockName = STORAGE_KEY + (location.protocol === 'file:' ? ':' + location.pathname : '');
+    navigator.locks.request(lockName, { mode: 'exclusive', ifAvailable: true }, lock => {
+      if (generation !== storageLockGeneration) return;
+      localSaveReady = true;
+      if (!lock) { blockLocalSave(localSaveProblem || 'locked'); return; }
+      ownsStorageLock = true;
+      updateLocalSaveStatus();
+      checkLocalSaveConflict();
+      if (saveDirty) saveLocal();
+      return new Promise(resolve => { releaseStorageLock = resolve; });
+    }).catch(error => {
+      if (generation !== storageLockGeneration) return;
+      console.warn('Protection de la sauvegarde indisponible.', error);
+      localSaveReady = true;
+      ownsStorageLock = false;
+      blockLocalSave(localSaveProblem || 'unavailable');
+    });
+  }
+
+  function checkLocalSaveConflict() {
+    try {
+      if (localStorage.getItem(STORAGE_KEY) !== savedStorageValue && localSaveProblem !== 'locked') blockLocalSave('conflict');
+    } catch (_) {
+      blockLocalSave('unavailable');
     }
   }
 
+  function refreshRecoveryCopies() {
+    const select = document.getElementById('recoveryCopies');
+    select.replaceChildren();
+    const add = (value, label) => {
+      const option = document.createElement('option'); option.value = value; option.textContent = label;
+      select.appendChild(option);
+    };
+    if (unreadableStorageValue !== null) add('original', 'Sauvegarde illisible d’origine');
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith(RECOVERY_PREFIX)) keys.push(key);
+      }
+      for (const key of keys.sort().reverse()) add(key, 'Copie du ' + key.slice(RECOVERY_PREFIX.length, RECOVERY_PREFIX.length + 19).replace('T', ' ') + ' UTC');
+    } catch (_) { /* The raw failed load remains downloadable even if storage is unavailable. */ }
+  }
+
+  function downloadRecoveryCopy() {
+    try {
+      const key = document.getElementById('recoveryCopies').value;
+      const raw = key === 'original' ? unreadableStorageValue : localStorage.getItem(key);
+      if (raw === null) { showToast('Cette copie de récupération est indisponible.'); return; }
+      downloadBlob(new Blob([raw], { type: 'application/json' }), 'carte-mentale-recuperation.json');
+    } catch (_) { showToast('Impossible de lire cette copie de récupération.'); }
+  }
+
+  function restartLocalSaving() {
+    if (localSaveProblem !== 'load' || !ownsStorageLock || unreadableStorageValue === null) return;
+    if (!window.confirm('Conserver la sauvegarde illisible dans une copie de récupération, puis enregistrer la carte affichée à sa place ?')) return;
+    checkLocalSaveConflict();
+    if (localSaveProblem !== 'load') return;
+    try {
+      // Never replace an earlier recovery copy, nor erase the original if archiving fails.
+      const key = RECOVERY_PREFIX + new Date().toISOString() + ':' + uid('copy');
+      localStorage.setItem(key, unreadableStorageValue);
+    } catch (_) {
+      showToast('Impossible de conserver l’original. Téléchargez-le ; la sauvegarde locale reste protégée.');
+      return;
+    }
+    unreadableStorageValue = null;
+    localSaveProblem = '';
+    saveDirty = true;
+    exportedCurrentChanges = false;
+    refreshRecoveryCopies();
+    saveLocal();
+    updateLocalSaveStatus();
+  }
+
   function scheduleSave() {
+    mapRevision++;
     hideTimelinePreview();
     clearTimeout(saveTimer);
-    el.saveStatus.textContent = 'Modifications en cours…';
+    saveDirty = true;
+    exportedCurrentChanges = false;
+    updateLocalSaveStatus();
+    if (localSaveProblem && localSaveProblem !== 'write') return;
     saveTimer = setTimeout(saveLocal, 250);
   }
 
   function saveLocal() {
+    clearTimeout(saveTimer); saveTimer = null;
+    if (!saveDirty || !ownsStorageLock || (localSaveProblem && localSaveProblem !== 'write')) return;
+    checkLocalSaveConflict();
+    if (localSaveProblem && localSaveProblem !== 'write') return;
     try {
-      state.updatedAt = new Date().toISOString();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const updatedAt = new Date().toISOString();
+      const raw = JSON.stringify({ ...state, updatedAt });
+      localStorage.setItem(STORAGE_KEY, raw);
+      savedStorageValue = raw;
+      state.updatedAt = updatedAt;
+      saveDirty = false;
+      localSaveProblem = '';
+      updateLocalSaveStatus();
       el.saveStatus.textContent = 'Sauvegarde locale effectuée';
     } catch (error) {
       console.error(error);
-      el.saveStatus.textContent = 'Sauvegarde locale impossible';
-      showToast('Stockage local saturé. Exportez votre carte en fichier JSON.');
+      blockLocalSave('write');
+    }
+  }
+
+  function beforePageUnload(event) {
+    saveLocal();
+    if (saveDirty && !exportedCurrentChanges) {
+      event.preventDefault();
+      event.returnValue = '';
     }
   }
 
@@ -1443,6 +1690,7 @@
     }
     selected = null;
     selectedNodeIds.clear();
+    if (connectSourceId && !getNode(connectSourceId)) stopConnectMode();
     renderAll();
     el.modeStatus.textContent = 'Mode déplacement';
     scheduleSave();
@@ -1535,6 +1783,11 @@
 
   function handleConnectClick(nodeId) {
     if (!connectMode) return;
+    if (!getNode(nodeId) || (connectSourceId && !getNode(connectSourceId))) {
+      stopConnectMode();
+      showToast('La connexion a été annulée : une étiquette a été supprimée.');
+      return;
+    }
     if (!connectSourceId) {
       connectSourceId = nodeId;
       el.modeStatus.textContent = 'Choisissez l’étiquette d’arrivée';
@@ -1878,7 +2131,7 @@
     el.empty.classList.toggle('hidden', state.nodes.length > 0);
   }
 
-  function applyView() {
+  function applyView(deferEdges = false) {
     // Keep the grid readable at every scale instead of packing sub-pixel dots.
     const gridLevel = Math.max(0, Math.ceil(Math.log2(1 / state.view.scale)));
     const gridSize = 24 * state.view.scale * 2 ** gridLevel;
@@ -1895,7 +2148,7 @@
       const node = nodesById.get(dom.dataset.nodeId);
       if (node) positionNode(dom, node);
     }
-    renderEdges();
+    if (deferEdges) requestEdgesRender(); else renderEdges();
   }
 
   function positionNode(dom, node) {
@@ -2045,6 +2298,7 @@
         toggle.addEventListener('click', event => {
           event.stopPropagation();
           toggleBranch(node.id);
+          if (event.detail === 0) el.nodes.querySelector(`[data-node-id="${CSS.escape(node.id)}"] .branch-toggle`)?.focus({ preventScroll: true });
         });
         div.appendChild(toggle);
       }
@@ -2059,7 +2313,7 @@
         content.focus();
       });
       div.addEventListener('keydown', event => {
-        if (isTypingTarget(event.target)) return;
+        if (event.target !== div || isTypingTarget(event.target)) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           selectItem('node', node.id);
@@ -2390,77 +2644,96 @@
   }
 
 
-  function renderEdges() {
+  function requestEdgesRender() {
+    if (edgeRenderFrame !== null) return;
+    edgeRenderFrame = requestAnimationFrame(() => {
+      edgeRenderFrame = null;
+      renderEdges();
+    });
+  }
+
+  function createEdgeView(id) {
     const ns = 'http://www.w3.org/2000/svg';
-    const fragment = document.createDocumentFragment();
+    const element = (tag, className) => {
+      const dom = document.createElementNS(ns, tag);
+      if (className) dom.setAttribute('class', className);
+      return dom;
+    };
+    const group = element('g', 'edge-group'); group.dataset.edgeId = id;
+    const title = element('title'), visible = element('path', 'edge-visible'), hit = element('path', 'edge-hit');
+    hit.addEventListener('click', event => {
+      event.stopPropagation(); stopConnectMode(); selectItem('edge', id);
+    });
+    const dots = [element('circle', 'edge-attachment'), element('circle', 'edge-attachment')];
+    const label = element('g'), background = element('rect', 'edge-label-bg'), text = element('text', 'edge-label-text');
+    background.setAttribute('y', '-11'); background.setAttribute('height', '22'); background.setAttribute('rx', '7');
+    label.append(background, text);
+    group.append(title, visible, hit, ...dots, label);
+    el.edges.appendChild(group);
+    return { group, title, visible, hit, dots, label, background, text };
+  }
+
+  function renderEdges() {
+    if (edgeRenderFrame !== null) { cancelAnimationFrame(edgeRenderFrame); edgeRenderFrame = null; }
     const scene = getRoutingScene();
+    const visibleIds = new Set();
     for (const edge of getVisibleEdges()) {
       const source = getNode(edge.source), target = getNode(edge.target);
       if (!source || !target) continue;
+      visibleIds.add(edge.id);
       const route = getEdgeRoute(source, target, scene);
       const path = projectedRoutePath(route);
-      const g = document.createElementNS(ns, 'g');
-      g.classList.add('edge-group');
-      g.dataset.edgeId = edge.id;
-      g.dataset.routeKind = route.kind;
-      const title = document.createElementNS(ns, 'title');
-      title.textContent = edge.label?.trim() || 'Liaison entre deux étiquettes';
-      g.appendChild(title);
-      const visible = document.createElementNS(ns, 'path');
-      visible.setAttribute('class', 'edge-visible');
-      visible.setAttribute('d', path);
-      const hit = document.createElementNS(ns, 'path');
-      hit.setAttribute('class', 'edge-hit');
-      hit.setAttribute('d', path);
-      hit.addEventListener('click', event => {
-        event.stopPropagation(); stopConnectMode(); selectItem('edge', edge.id);
-      });
-      g.append(visible, hit);
-      for (const point of routeAttachments(route, source, target, scene)) {
+      let view = edgeViews.get(edge.id);
+      if (!view) { view = createEdgeView(edge.id); edgeViews.set(edge.id, view); }
+      view.group.dataset.routeKind = route.kind;
+      const label = edge.label?.trim() || '';
+      const title = label || 'Liaison entre deux étiquettes';
+      if (view.title.textContent !== title) view.title.textContent = title;
+      view.visible.setAttribute('d', path); view.hit.setAttribute('d', path);
+      const points = routeAttachments(route, source, target, scene);
+      view.dots.forEach((dot, i) => {
+        const point = points[i];
+        dot.style.display = point ? '' : 'none';
+        if (!point) return;
         const screen = worldToScreen(point.x, point.y);
-        const dot = document.createElementNS(ns, 'circle');
-        dot.setAttribute('class', 'edge-attachment');
         dot.setAttribute('cx', screen.x); dot.setAttribute('cy', screen.y);
         dot.setAttribute('r', Math.min(3.5, 3.5 * state.view.scale));
-        g.appendChild(dot);
+      });
+      const mid = label ? edgeLabelPoint(route, label, scene) : null;
+      view.label.style.display = mid ? '' : 'none';
+      if (mid) {
+        const screenMid = worldToScreen(mid.x, mid.y);
+        view.label.setAttribute('transform', `translate(${screenMid.x} ${screenMid.y}) scale(${state.view.scale})`);
+        const width = Math.min(300, Math.max(24, label.length * 7.2));
+        view.background.setAttribute('x', String(-width / 2 - 7));
+        view.background.setAttribute('width', String(width + 14));
+        const text = label.length > 42 ? label.slice(0, 41) + '…' : label;
+        if (view.text.textContent !== text) view.text.textContent = text;
       }
-      if (edge.label?.trim()) {
-        const mid = edgeLabelPoint(route, edge.label, scene);
-        if (mid) {
-          const labelGroup = document.createElementNS(ns, 'g');
-          const screenMid = worldToScreen(mid.x, mid.y);
-          labelGroup.setAttribute('transform', `translate(${screenMid.x} ${screenMid.y}) scale(${state.view.scale})`);
-          const width = Math.min(300, Math.max(24, edge.label.trim().length * 7.2));
-          const bg = document.createElementNS(ns, 'rect');
-          bg.setAttribute('class', 'edge-label-bg');
-          bg.setAttribute('x', String(-width / 2 - 7)); bg.setAttribute('y', '-11');
-          bg.setAttribute('width', String(width + 14)); bg.setAttribute('height', '22'); bg.setAttribute('rx', '7');
-          const text = document.createElementNS(ns, 'text');
-          text.setAttribute('class', 'edge-label-text');
-          text.textContent = edge.label.trim().length > 42 ? edge.label.trim().slice(0, 41) + '…' : edge.label.trim();
-          labelGroup.append(bg, text); g.appendChild(labelGroup);
-        }
-      }
-      fragment.appendChild(g);
+    }
+    for (const [id, view] of edgeViews) {
+      if (!visibleIds.has(id)) { view.group.remove(); edgeViews.delete(id); }
     }
 
-    if (connectMode && connectSourceId && previewPoint) {
-      const source = getNode(connectSourceId);
-      if (source) {
-        const p1 = nodeAnchor(source, null), p2 = previewPoint;
-        const dx = p2.x - p1.x, bend = Math.max(60, Math.abs(dx) * .45);
-        const preview = makeRoute([['M', p1.x, p1.y], ['C', p1.x + Math.sign(dx || 1) * bend, p1.y,
-          p2.x - Math.sign(dx || 1) * bend, p2.y, p2.x, p2.y]], p1, p2);
-        const obstacles = scene.rects.filter(rect => rect.id !== source.id).map(rect => expandRoutingRect(rect, 12));
-        const g = document.createElementNS(ns, 'g');
-        g.classList.add('edge-group', 'connect-preview');
-        const visible = document.createElementNS(ns, 'path');
-        visible.setAttribute('class', 'edge-visible');
-        visible.setAttribute('d', projectedRoutePath(clipBlockedRoute(preview, obstacles)));
-        g.appendChild(visible); fragment.appendChild(g);
+    const source = connectMode && connectSourceId && previewPoint ? getNode(connectSourceId) : null;
+    if (source) {
+      const p1 = nodeAnchor(source, null), p2 = previewPoint;
+      const dx = p2.x - p1.x, bend = Math.max(60, Math.abs(dx) * .45);
+      const preview = makeRoute([['M', p1.x, p1.y], ['C', p1.x + Math.sign(dx || 1) * bend, p1.y,
+        p2.x - Math.sign(dx || 1) * bend, p2.y, p2.x, p2.y]], p1, p2);
+      const obstacles = scene.rects.filter(rect => rect.id !== source.id).map(rect => expandRoutingRect(rect, 12));
+      if (!connectionPreviewView) {
+        const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        group.setAttribute('class', 'edge-group connect-preview');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', 'edge-visible'); group.appendChild(path);
+        connectionPreviewView = { group, path };
       }
+      connectionPreviewView.path.setAttribute('d', projectedRoutePath(clipBlockedRoute(preview, obstacles)));
+      if (el.edges.lastElementChild !== connectionPreviewView.group) el.edges.appendChild(connectionPreviewView.group);
+    } else if (connectionPreviewView) {
+      connectionPreviewView.group.remove(); connectionPreviewView = null;
     }
-    el.edges.replaceChildren(fragment);
     renderSelection();
   }
 
@@ -2531,6 +2804,59 @@
       el.inspectorSubtitle.textContent = 'Sélectionnez une étiquette pour la modifier.';
       el.nothingInspector.innerHTML = '<div class="inspector-empty">Sélectionnez une étiquette pour modifier son texte, son image, sa couleur et sa largeur.</div>';
     }
+    renderConnectionsList();
+  }
+
+  function renderConnectionsList() {
+    const list = document.getElementById('connectionsList');
+    const focusedId = list.contains(document.activeElement) ? document.activeElement?.dataset.edgeId : null;
+    const nodes = new Map(state.nodes.map(node => [node.id, node]));
+    const edges = state.edges.filter(edge => nodes.has(edge.source) && nodes.has(edge.target)
+      && (!selectedNodeIds.size || selectedNodeIds.has(edge.source) || selectedNodeIds.has(edge.target)));
+    const names = new Map();
+    const name = id => {
+      if (names.has(id)) return names.get(id);
+      const node = nodes.get(id);
+      const text = node.eventTitle?.trim() || node.text.trim() || 'Étiquette vide';
+      const chars = [];
+      for (const char of text) { chars.push(char); if (chars.length > 60) break; }
+      const label = chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text;
+      names.set(id, label); return label;
+    };
+    document.getElementById('connectionsTitle').textContent = `Liaisons (${edges.length})`;
+    document.getElementById('connectionsHint').textContent = !edges.length ? 'Aucune liaison pour cette sélection.'
+      : selectedNodeIds.size ? 'Liaisons des étiquettes sélectionnées. Choisissez-en une pour la modifier.'
+      : 'Toutes les liaisons, y compris celles des branches repliées. Choisissez-en une pour la modifier.';
+    const fragment = document.createDocumentFragment();
+    for (const edge of edges) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'panel-button'; button.dataset.edgeId = edge.id;
+      button.textContent = `${name(edge.source)} → ${name(edge.target)}${edge.label?.trim() ? ' — ' + edge.label.trim() : ''}`;
+      button.setAttribute('aria-label', `Modifier la liaison de ${name(edge.source)} vers ${name(edge.target)}${edge.label?.trim() ? ', nom : ' + edge.label.trim() : ', sans nom'}`);
+      button.setAttribute('aria-pressed', String(selected?.type === 'edge' && selected.id === edge.id));
+      button.addEventListener('click', () => {
+        stopConnectMode(); selectItem('edge', edge.id);
+        el.edgeLabel.focus(); el.edgeLabel.select();
+      });
+      button.addEventListener('keydown', event => {
+        if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+        event.preventDefault(); event.stopPropagation();
+        stopConnectMode(); selectItem('edge', edge.id); deleteInspectedEdge();
+      });
+      item.appendChild(button); fragment.appendChild(item);
+    }
+    list.replaceChildren(fragment);
+    if (focusedId) list.querySelector(`[data-edge-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
+  }
+
+  function deleteInspectedEdge() {
+    if (selected?.type !== 'edge') return;
+    const list = document.getElementById('connectionsList');
+    const index = [...list.querySelectorAll('button')].findIndex(button => button.dataset.edgeId === selected.id);
+    deleteSelection();
+    const buttons = list.querySelectorAll('button');
+    (buttons[Math.max(0, Math.min(index, buttons.length - 1))] || document.getElementById('connectionsTitle')).focus();
   }
 
   function renderImagePreview(node) {
@@ -2742,7 +3068,7 @@
   function onPointerMove(event) {
     if (connectMode) {
       previewPoint = screenToWorld(event.clientX, event.clientY);
-      renderEdges();
+      requestEdgesRender();
     }
     if (!interaction || interaction.pointerId !== event.pointerId) return;
     if (interaction.type === 'node-resize') {
@@ -2756,14 +3082,14 @@
       node.height = clamp(Math.round(interaction.height + dy), 72, 2000);
       const dom = el.nodes.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
       if (dom) { dom.style.width = node.width + 'px'; dom.style.minHeight = node.height + 'px'; }
-      renderEdges();
+      requestEdgesRender();
       scheduleSave();
     } else if (interaction.type === 'pan') {
       if (Math.hypot(event.clientX - interaction.startX, event.clientY - interaction.startY) > 4) interaction.moved = true;
       state.view.x = interaction.viewX + event.clientX - interaction.startX;
       state.view.y = interaction.viewY + event.clientY - interaction.startY;
       if (connectMode) previewPoint = screenToWorld(event.clientX, event.clientY);
-      applyView();
+      applyView(true);
       scheduleSave();
     } else if (interaction.type === 'marquee') {
       const rect = el.canvas.getBoundingClientRect();
@@ -2784,13 +3110,14 @@
           positionNode(dom, node);
         }
       }
-      renderEdges();
+      requestEdgesRender();
       scheduleSave();
     }
   }
 
   function onPointerUp(event) {
     if (!interaction || interaction.pointerId !== event.pointerId) return;
+    if (edgeRenderFrame !== null) renderEdges();
     const finished = interaction;
     // Only a completed primary click on the background leaves exploration.
     // Dragging (even back to its origin), the middle button and cancellation do not.
@@ -2890,6 +3217,7 @@
     edge.label = el.edgeLabel.value.slice(0, 200);
     renderEdges();
     renderSelection();
+    renderConnectionsList();
     scheduleSave();
   }
 
@@ -3026,6 +3354,7 @@
     node.richText = mergeRichRuns(chars);
     node.text = chars.map(char => char.text).join('');
     const nextTarget = { ...target, start: moveOffset(target.start), end: moveOffset(target.end) };
+    renderConnectionsList();
     el.nodeText.value = node.text;
     if (editor) paintRichText(editor, node);
     if (target.source === 'node' && editor?.isContentEditable) restoreEditorSelection(editor, nextTarget);
@@ -3073,7 +3402,7 @@
   }
 
   function sanitizeRichText(runs, text) {
-    if (!Array.isArray(runs) || runs.length > 10000) return [{ text }];
+    if (!Array.isArray(runs)) return [{ text }];
     const clean = mergeRichRuns(runs.filter(r => r && typeof r.text === 'string'));
     return clean.map(r => r.text).join('') === text ? clean : [{ text }];
   }
@@ -3173,6 +3502,7 @@
     el.nodeText.value = node.text;
     editor.classList.toggle('empty', !node.text.trim());
     updatePanelTextFormats();
+    renderConnectionsList();
     renderEdges(); scheduleSave();
   }
 
@@ -3259,6 +3589,7 @@
       paintRichText(dom, node);
       dom.classList.toggle('empty', !node.text.trim());
     }
+    renderConnectionsList();
     renderEdges();
     scheduleSave();
   }
@@ -3270,6 +3601,7 @@
     node.color = color;
     renderNodes();
     renderEdges();
+    renderTimeline();
     renderSelection();
     updateInspector();
     scheduleSave();
@@ -3287,18 +3619,24 @@
       showToast('Image trop volumineuse : maximum 12 Mo.');
       return;
     }
+    const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
+    if (!node) return;
+    const targetMap = state, request = Symbol('image');
+    pendingImageLoads.set(node, request);
+    const isCurrent = () => state === targetMap && getNode(node.id) === node && pendingImageLoads.get(node) === request;
     const reader = new FileReader();
     reader.onload = () => {
-      const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
-      if (!node) return;
+      if (!isCurrent()) return;
       compressImage(reader.result, 1400, .88).then(dataUrl => {
+        if (!isCurrent()) return;
+        pendingImageLoads.delete(node);
         pushHistory();
         node.image = dataUrl;
         renderAll();
         scheduleSave();
-      }).catch(() => showToast('Impossible de traiter cette image.'));
+      }).catch(() => { if (isCurrent()) showToast('Impossible de traiter cette image.'); });
     };
-    reader.onerror = () => showToast('Impossible de lire cette image.');
+    reader.onerror = () => { if (isCurrent()) showToast('Impossible de lire cette image.'); };
     reader.readAsDataURL(file);
   }
 
@@ -3306,17 +3644,22 @@
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => {
-        let width = img.naturalWidth;
-        let height = img.naturalHeight;
-        const scale = Math.min(1, maxDimension / Math.max(width, height));
-        width = Math.max(1, Math.round(width * scale));
-        height = Math.max(1, Math.round(height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        try {
+          let width = img.naturalWidth;
+          let height = img.naturalHeight;
+          const scale = Math.min(1, maxDimension / Math.max(width, height));
+          width = Math.max(1, Math.round(width * scale));
+          height = Math.max(1, Math.round(height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          // Keep JPEG for photographs; other formats use lossless PNG to retain
+          // transparency and sharp diagram edges after resizing.
+          const format = /^data:image\/jpe?g[;,]/i.test(dataUrl) ? 'image/jpeg' : 'image/png';
+          resolve(canvas.toDataURL(format, quality));
+        } catch (error) { reject(error); }
       };
       img.onerror = reject;
       img.src = dataUrl;
@@ -3325,7 +3668,9 @@
 
   function removeImage() {
     const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
-    if (!node || !node.image) return;
+    if (!node) return;
+    pendingImageLoads.delete(node);
+    if (!node.image) return;
     pushHistory();
     node.image = '';
     renderAll();
@@ -3337,32 +3682,50 @@
     payload.updatedAt = new Date().toISOString();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     downloadBlob(blob, safeFilename(state.title || 'carte-mentale') + '.mindmap.json');
+    exportedCurrentChanges = true;
     showToast('Carte enregistrée dans un fichier.');
   }
 
   function importJsonFile(file) {
     if (!file) return;
+    if (file.size > MAX_IMPORT_BYTES) {
+      el.importInput.value = '';
+      showToast('Fichier trop volumineux : maximum 32 Mo. La carte actuelle est conservée.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const imported = sanitizeImported(JSON.parse(reader.result));
-        pushHistory();
-        state = imported;
-        explorationNodeId = null;
-        selected = null;
-        selectedNodeIds.clear();
-        stopConnectMode();
-        renderAll();
-        scheduleSave();
-        fitView();
-        showToast('Carte ouverte avec succès.');
-      } catch (error) {
-        console.error(error);
-        showToast('Ce fichier ne contient pas une carte valide.');
-      }
       el.importInput.value = '';
+      let imported;
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data?.nodes) && data.nodes.length > MAX_IMPORT_NODES
+          || Array.isArray(data?.edges) && data.edges.length > MAX_IMPORT_EDGES) {
+          throw new MapValidationError('L’import est limité à 2 000 étiquettes et 10 000 liaisons.');
+        }
+        imported = sanitizeImported(data);
+      } catch (error) {
+        if (!(error instanceof SyntaxError) && !(error instanceof MapValidationError)) console.error(error);
+        showToast((error instanceof MapValidationError ? error.message : 'Ce fichier ne contient pas une carte JSON valide.') + ' La carte actuelle est conservée.');
+        return;
+      }
+      // Only parsing/validation failures are reported as a rejected import.
+      // At that boundary neither the current map nor its history has changed.
+      pushHistory();
+      state = imported;
+      explorationNodeId = null;
+      selected = null;
+      selectedNodeIds.clear();
+      stopConnectMode();
+      renderAll();
+      scheduleSave();
+      fitView();
+      showToast('Carte ouverte avec succès.');
     };
-    reader.onerror = () => showToast('Impossible de lire ce fichier.');
+    reader.onerror = () => {
+      el.importInput.value = '';
+      showToast('Impossible de lire ce fichier. La carte actuelle est conservée.');
+    };
     reader.readAsText(file);
   }
 
@@ -3566,8 +3929,9 @@
     selectedNodeIds.clear();
     stopConnectMode();
     renderAll();
+    scheduleSave();
     saveLocal();
-    el.newModal.classList.remove('open');
+    el.newModal.close();
     showToast('Nouvelle carte créée.');
   }
 
@@ -3590,7 +3954,7 @@
 
   function onKeyDown(event) {
     // Let the modal handle text input, Enter, Escape and its own focus loop.
-    if (el.eventDialog.open) return;
+    if (el.eventDialog.open || el.newModal.open || document.getElementById('layoutDialog').open) return;
     if (event.target.closest('.timeline') && ['+', '=', '-', '0'].includes(event.key)) {
       event.preventDefault();
       setTimelineZoom(event.key === '0' ? 1 : normalizeTimelineZoom(state.timelineZoom) * (event.key === '-' ? .8 : 1.25));
@@ -3652,7 +4016,6 @@
     } else if (event.key === 'Escape') {
       stopConnectMode();
       clearSelection();
-      el.newModal.classList.remove('open');
     } else if (event.key === '+' || event.key === '=') {
       setZoom(state.view.scale * 1.15);
     } else if (event.key === '-') {
@@ -3699,12 +4062,12 @@
   el.deleteBtn.addEventListener('click', deleteSelection);
   el.undoBtn.addEventListener('click', undo);
   el.redoBtn.addEventListener('click', redo);
-  el.newBtn.addEventListener('click', () => el.newModal.classList.add('open'));
-  el.cancelNewBtn.addEventListener('click', () => el.newModal.classList.remove('open'));
-  el.confirmNewBtn.addEventListener('click', resetMap);
-  el.newModal.addEventListener('click', event => {
-    if (event.target === el.newModal) el.newModal.classList.remove('open');
+  el.newBtn.addEventListener('click', () => {
+    hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    el.newModal.showModal(); el.cancelNewBtn.focus();
   });
+  el.cancelNewBtn.addEventListener('click', () => el.newModal.close());
+  el.confirmNewBtn.addEventListener('click', resetMap);
   el.importBtn.addEventListener('click', () => el.importInput.click());
   el.importInput.addEventListener('change', () => importJsonFile(el.importInput.files[0]));
   el.exportBtn.addEventListener('click', exportJson);
@@ -3792,6 +4155,7 @@
   window.addEventListener('resize', hideTimelinePreview);
   new ResizeObserver(() => applyTimelineZoom()).observe(el.timelineScroll);
   el.edgeLabel.addEventListener('input', onEdgeLabelInput);
+  document.getElementById('deleteEdgeBtn').addEventListener('click', deleteInspectedEdge);
   el.chooseImageBtn.addEventListener('click', () => el.imageInput.click());
   el.imageInput.addEventListener('change', () => {
     readImageFile(el.imageInput.files[0]);
@@ -3800,7 +4164,27 @@
   el.removeImageBtn.addEventListener('click', removeImage);
   document.addEventListener('keydown', onKeyDown);
   new ResizeObserver(() => applyView()).observe(el.canvas);
-  window.addEventListener('beforeunload', saveLocal);
+  document.getElementById('storageExportBtn').addEventListener('click', exportJson);
+  document.getElementById('storageReloadBtn').addEventListener('click', () => location.reload());
+  document.getElementById('downloadRecoveryBtn').addEventListener('click', downloadRecoveryCopy);
+  document.getElementById('restartLocalSaveBtn').addEventListener('click', restartLocalSaving);
+  window.addEventListener('storage', event => {
+    if (event.key === STORAGE_KEY || event.key === null) checkLocalSaveConflict();
+  });
+  window.addEventListener('beforeunload', beforePageUnload);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
+  window.addEventListener('pagehide', () => {
+    saveLocal();
+    storageLockGeneration++;
+    releaseStorageLock?.(); releaseStorageLock = null;
+    ownsStorageLock = false;
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      localSaveReady = false;
+      initializeLocalSaving();
+    }
+  });
 
   const fontSizeMenu = document.getElementById('fontSizeMenu');
   let fontSizeTarget = null;
@@ -3948,31 +4332,53 @@
   window.addEventListener('resize', () => closeFontSizeMenu());
   document.addEventListener('scroll', event => { if (!fontSizeMenu.contains(event.target)) positionFontSizeMenu(); }, true);
 
+  function richTextGraphemes(node) {
+    const runs = sanitizeRichText(node.richText, node.text);
+    // Segment across style boundaries, but keep the editor's UTF-16 offsets.
+    // A grapheme uses the style at its first code unit, even for a split emoji.
+    const segments = new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(node.text);
+    const result = [];
+    let runIndex = 0, runEnd = runs[0]?.text.length || 0;
+    for (const { segment, index } of segments) {
+      while (index >= runEnd && runIndex < runs.length - 1) runEnd += runs[++runIndex].text.length;
+      result.push({ ...runs[runIndex], text: segment });
+    }
+    return result;
+  }
+
   function drawRichText(ctx, node, x, y, maxWidth) {
-    const chars = richCharacters(node.text ? node : { text: 'Étiquette vide' });
+    const chars = richTextGraphemes(node.text ? node : { text: 'Étiquette vide' });
     const base = normalizeFontSize(node.fontSize);
     const font = c => `${c.italic ? 'italic ' : ''}${c.bold ? 700 : 400} ${c.fontSize || base}px "Segoe UI", Arial, sans-serif`;
+    const sameStyle = (a, b) => font(a) === font(b) && textStyles.every(key => Boolean(a[key]) === Boolean(b[key]));
+    const measure = c => { ctx.font = font(c); return ctx.measureText(c.text).width; };
     const rows = []; let row = [], width = 0;
     const newRow = () => { rows.push(row); row = []; width = 0; };
     for (let i = 0; i < chars.length; i++) {
       const c = chars[i];
-      if (c.text === '\n') { newRow(); continue; }
+      if (/^(\r\n|\r|\n)$/.test(c.text)) { newRow(); continue; }
       if (!/\s/.test(c.text) && (i === 0 || /\s/.test(chars[i - 1].text))) {
-        let wordWidth = 0;
+        let wordWidth = 0, fragment = null;
         for (let j = i; j < chars.length && !/\s/.test(chars[j].text); j++) {
-          ctx.font = font(chars[j]); wordWidth += ctx.measureText(chars[j].text).width;
+          if (fragment && sameStyle(fragment, chars[j])) fragment.text += chars[j].text;
+          else { if (fragment) wordWidth += measure(fragment); fragment = { ...chars[j] }; }
         }
+        if (fragment) wordWidth += measure(fragment);
         if (width && wordWidth <= maxWidth && width + wordWidth > maxWidth) newRow();
       }
-      ctx.font = font(c);
-      const w = ctx.measureText(c.text).width;
-      if (width && width + w > maxWidth) newRow();
-      row.push({ ...c, width: w }); width += w;
+      let last = row.at(-1);
+      let joined = last && sameStyle(last, c);
+      let w = measure(joined ? { ...c, text: last.text + c.text } : c);
+      if (width && width + w - (joined ? last.width : 0) > maxWidth) {
+        newRow(); last = null; joined = false; w = measure(c);
+      }
+      if (joined) { width += w - last.width; last.text += c.text; last.width = w; }
+      else { row.push({ ...c, width: w }); width += w; }
     }
     newRow();
     let dy = 0;
     for (const line of rows) {
-      const largest = Math.max(base, ...line.map(c => c.fontSize || base));
+      const largest = line.reduce((size, c) => Math.max(size, c.fontSize || base), base);
       const lineHeight = largest * 1.36;
       let dx = 0;
       for (const c of line) {
@@ -4168,7 +4574,7 @@
 
   // Each connected group keeps its central hub and concentric branches. Refine
   // their order and spacing before packing independent groups onto the canvas.
-  function automaticLayout(nodes, edges, heights) {
+  function automaticLayout(nodes, edges, heights, reportProgress = () => {}) {
     if (!nodes.length) return new Map();
     const byId = new Map(nodes.map(n => [n.id, n]));
     const adjacent = new Map(nodes.map(n => [n.id, new Set()]));
@@ -4184,7 +4590,8 @@
       components.push(ids.sort(compare));
     }
     components.sort((a, b) => b.length - a.length || compare(a[0], b[0]));
-    const groups = components.map(ids => {
+    const groups = components.map((ids, index) => {
+      reportProgress({ percent: Math.round(index / components.length * 90), message: `Organisation du groupe ${index + 1} sur ${components.length}…` });
       const distanceSum = root => {
         const depths = new Map([[root, 0]]), queue = [root];
         for (let i = 0; i < queue.length; i++) for (const next of adjacent.get(queue[i])) if (!depths.has(next)) {
@@ -4252,17 +4659,76 @@
       for (const box of group.boxes) result.set(box.id, { x: Math.round(x + box.x - group.left), y: Math.round(y + box.y - group.top) });
       x += group.width + 110; rowHeight = Math.max(rowHeight, group.height);
     }
+    reportProgress({ percent: 100, message: 'Organisation terminée.' });
     return result;
+  }
+
+  function layoutWorkerSource() {
+    // Reuse the pure functions rather than maintain a second copy of the algorithm.
+    const functions = [clamp, nodeAnchor, edgeGeometry, routingRect, expandRoutingRect,
+      routingPointInside, routingIntersection, routingSegmentClear, routingMidpoint,
+      flattenRoute, makeRoute, routeIsClear, routingPorts, findVisibilityRoute,
+      roundedRoute, clipBlockedRoute, getEdgeRoute, layoutLinkConflict,
+      layoutRouteScore, refineLayoutGroup, automaticLayout];
+    return `'use strict';\nconst ROUTE_CLEARANCE = ${ROUTE_CLEARANCE}, ROUTE_RADIUS = ${ROUTE_RADIUS};\n`
+      + functions.map(fn => fn.toString()).join('\n') + `
+      self.onmessage = ({ data }) => {
+        try {
+          const positions = automaticLayout(data.nodes, data.edges, new Map(data.heights),
+            progress => self.postMessage({ type: 'progress', ...progress }));
+          self.postMessage({ type: 'done', positions: [...positions] });
+        } catch (error) { self.postMessage({ type: 'error', message: error.message }); }
+      };`;
+  }
+
+  function cancelAutoArrange(message = 'Réorganisation annulée. La carte est inchangée.') {
+    if (!layoutJob) return;
+    layoutJob.cancelled = true;
+    layoutJob.worker?.terminate();
+    layoutJob.reject?.(new Error(message));
+  }
+
+  function computeLayoutInWorker(job, nodes, edges, heights) {
+    return new Promise((resolve, reject) => {
+      job.reject = reject;
+      if (job.cancelled) { reject(new Error('Réorganisation annulée.')); return; }
+      if (typeof Worker !== 'function') { reject(new Error('La réorganisation n’est pas disponible dans ce navigateur.')); return; }
+      job.url = URL.createObjectURL(new Blob([layoutWorkerSource()], { type: 'text/javascript' }));
+      job.worker = new Worker(job.url);
+      job.worker.onmessage = ({ data }) => {
+        if (job.cancelled) return;
+        if (data.type === 'progress') {
+          document.getElementById('layoutProgress').value = data.percent;
+          document.getElementById('layoutStatus').textContent = data.message;
+        } else if (data.type === 'done') resolve(new Map(data.positions));
+        else if (data.type === 'error') reject(new Error('La réorganisation a échoué. La carte est inchangée.'));
+      };
+      job.worker.onerror = event => {
+        event.preventDefault();
+        reject(new Error('Le calcul de réorganisation n’a pas pu aboutir. La carte est inchangée.'));
+      };
+      job.worker.postMessage({ nodes, edges, heights: [...heights] });
+    });
   }
 
   async function autoArrangeMap() {
     const button = document.getElementById('autoArrangeBtn');
-    if (state.nodes.length < 2 || button.hasAttribute('aria-busy')) return;
+    if (state.nodes.length < 2 || layoutJob) return;
+    const dialog = document.getElementById('layoutDialog');
+    const job = { cancelled: false, worker: null, url: null, reject: null, state, revision: mapRevision };
+    layoutJob = job;
     closeFontSizeMenu();
     button.disabled = true; button.setAttribute('aria-busy', 'true');
+    document.getElementById('layoutProgress').value = 0;
+    document.getElementById('layoutStatus').textContent = 'Préparation de la carte…';
+    dialog.showModal();
+    const timeout = setTimeout(() => cancelAutoArrange('Calcul interrompu après 15 secondes. La carte est inchangée.'), LAYOUT_TIMEOUT_MS);
     try {
-      await new Promise(requestAnimationFrame);
-      await Promise.all([...el.nodes.querySelectorAll('.node-image')].map(img => img.decode().catch(() => {})));
+      await new Promise((resolve, reject) => {
+        job.reject = reject;
+        Promise.all([...el.nodes.querySelectorAll('.node-image')].map(img => img.decode().catch(() => {}))).then(resolve, reject);
+      });
+      if (job.cancelled || state !== job.state || mapRevision !== job.revision) throw new Error('La carte a changé. Relancez la réorganisation.');
       const heights = new Map(state.nodes.map(node => {
         const dom = el.nodes.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
         if (!dom) return [node.id, getNodeHeight(node)];
@@ -4272,7 +4738,10 @@
         const height = dom.offsetHeight; dom.hidden = hidden;
         return [node.id, height];
       }));
-      const positions = automaticLayout(state.nodes, state.edges, heights);
+      const nodes = state.nodes.map(({ id, x, y, width }) => ({ id, x, y, width }));
+      const edges = state.edges.map(({ source, target }) => ({ source, target }));
+      const positions = await computeLayoutInWorker(job, nodes, edges, heights);
+      if (job.cancelled || state !== job.state || mapRevision !== job.revision) throw new Error('La carte a changé. Relancez la réorganisation.');
       clearTimeout(textHistoryTimer); textHistoryTimer = null;
       pushHistory();
       explorationMode = false; explorationNodeId = null;
@@ -4280,14 +4749,24 @@
       for (const node of state.nodes) Object.assign(node, positions.get(node.id));
       renderAll(); fitView(); scheduleSave();
       showToast('Carte réorganisée · Ctrl+Z pour annuler.');
+    } catch (error) {
+      showToast(error.message || 'La réorganisation a échoué. La carte est inchangée.');
     } finally {
+      clearTimeout(timeout);
+      job.worker?.terminate();
+      if (job.url) URL.revokeObjectURL(job.url);
+      layoutJob = null;
+      dialog.close();
       button.removeAttribute('aria-busy'); updateButtons();
     }
   }
   document.getElementById('autoArrangeBtn').addEventListener('click', autoArrangeMap);
+  document.getElementById('cancelLayoutBtn').addEventListener('click', () => cancelAutoArrange());
+  document.getElementById('layoutDialog').addEventListener('cancel', event => { event.preventDefault(); cancelAutoArrange(); });
 
 
   loadLocal();
+  initializeLocalSaving();
   renderAll();
   if (!state.nodes.length) {
     const rect = el.canvas.getBoundingClientRect();
