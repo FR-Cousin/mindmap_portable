@@ -52,17 +52,16 @@ test('Rejected imports leave the displayed state, undo history and persisted sav
   await page.close();
 });
 
-test('Import limits refuse excessive files before reading and oversized graphs before replacement', () => {
+test('Declining a large import preserves the current map and can avoid reading the file', () => {
   const page = makePage(); page.api.state = graph(); const original = page.api.state;
+  page.window.confirm = () => false;
   page.api.importJsonFile({ size: 32 * 1024 * 1024 + 1 });
   assert.equal(page.readers.length, 0);
-  assert.match(page.messages.at(-1), /32 Mo/);
-  for (const data of [{ nodes: Array.from({ length: 2001 }, (_, i) => ({ id: String(i) })), edges: [] },
-    { ...graph(), edges: Array(10001).fill({}) }]) {
-    page.api.importJsonFile({ size: 100 }); page.readers.at(-1).complete(JSON.stringify(data));
-    assert.equal(page.api.state, original);
-    assert.match(page.messages.at(-1), /2 000 étiquettes et 10 000 liaisons/);
-  }
+  const data = { nodes: Array.from({ length: 2001 }, (_, i) => ({ id: String(i) })), edges: [] };
+  page.api.importJsonFile({ size: 100 }); page.readers.at(-1).complete(JSON.stringify(data));
+  assert.equal(page.api.state, original);
+  assert.equal(page.api.historyLength, 0);
+  assert.match(page.messages.at(-1), /Ouverture annulée.*carte actuelle est conservée/);
 });
 
 test('A file read failure preserves the map and allows retrying the same file', () => {

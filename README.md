@@ -61,8 +61,14 @@ ses périodes et sa mise en forme. Le bouton **PNG** exporte une image de la car
 L’import vérifie le format, la version, les identifiants et les liaisons avant
 de remplacer la carte. Un refus explique la cause et conserve la carte actuelle.
 Les anciens fichiers sans numéro de version restent acceptés si leur graphe
-est valide. L’import de fichiers est limité à **32 Mo**, **2 000 étiquettes** et
-**10 000 liaisons** ; ces limites ne tronquent pas les sauvegardes locales.
+est valide. Au-delà de **32 Mo**, **2 000 étiquettes** ou **10 000 liaisons**,
+l’application demande confirmation avant d’ouvrir la carte. Ce sont des seuils
+d’avertissement, pas des plafonds : les grandes cartes exportées restent
+réimportables, sans troncature. Une seule confirmation est demandée par import ;
+pour un fichier de plus de 32 Mo, elle précède sa lecture. Annuler conserve la
+carte courante et son historique. La validation du format reste obligatoire.
+Les très grandes cartes peuvent ralentir le navigateur ou dépasser la capacité
+de sauvegarde locale ; conserver le fichier JSON exporté reste nécessaire.
 Les emojis, accents combinés et séquences de caractères composés sont conservés
 ensemble lors du dessin du PNG. L’ajout d’une image reste lié à l’étiquette
 choisie au lancement, même si la sélection change pendant sa lecture.
@@ -108,8 +114,9 @@ ni exportés demande confirmation lorsque le navigateur le permet.
 ## Tests de non-régression
 
 Avec une version récente de Node.js, exécuter
-`node --test tests/p1-regressions.test.cjs tests/p2-regressions.test.cjs tests/p3-regressions.test.cjs`.
+`node --test tests/p1-regressions.test.cjs tests/p2-regressions.test.cjs tests/p3-regressions.test.cjs tests/import-roundtrip.test.cjs`.
 Ces tests couvrent les sauvegardes, les imports, les connexions, les images,
-le texte du PNG, la réorganisation, l’historique et le rendu des liaisons,
+le texte du PNG, la réorganisation, l’historique, le rendu des liaisons et
+l’aller-retour export/import au-delà des seuils d’avertissement,
 avec un stockage isolé en mémoire.
 Ils ne lisent ni ne modifient les cartes du navigateur.
