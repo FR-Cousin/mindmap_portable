@@ -7,6 +7,19 @@ Une carte mentale locale, en français, utilisable hors ligne dans un navigateur
 Ouvrir `MindMap_Portable.html` dans un navigateur. Aucune installation ni connexion
 à Internet n’est nécessaire.
 
+- Modifier le **titre de la carte** dans le champ situé sous la barre d’outils.
+  Le titre est enregistré automatiquement et sert de nom aux exports JSON et PNG.
+  **Entrée** termine la saisie ; un titre vide reprend **Ma carte mentale**.
+  **Ctrl+Z / Ctrl+Y** permettent d’annuler ou de rétablir le changement.
+- Utiliser **Rechercher** ou **Ctrl+F** pour retrouver le texte d’une étiquette,
+  un titre d’événement ou le nom d’une liaison, même dans une branche repliée.
+  La recherche ignore la casse et les accents. Choisir un résultat centre la
+  carte dessus et quitte le mode Exploration ; ses branches parentes sont
+  dépliées, avec possibilité d’annuler cette ouverture par **Ctrl+Z**.
+  **Entrée** ouvre le résultat suivant ; **Maj+Entrée** le précédent.
+  **F3 / Maj+F3** continuent le parcours même après fermeture du panneau.
+  **Échap** ferme la recherche. Les résultats sont affichés par lots de 50 ;
+  **Afficher plus de résultats** permet de poursuivre la liste.
 - Créer des étiquettes, les relier et les déplacer librement. Les liens contournent
   les étiquettes pour rendre leurs connexions plus lisibles.
 - Ajouter une date et une heure à une étiquette, ou cocher **Période** pour préciser
@@ -114,9 +127,10 @@ ni exportés demande confirmation lorsque le navigateur le permet.
 ## Tests de non-régression
 
 Avec une version récente de Node.js, exécuter
-`node --test tests/p1-regressions.test.cjs tests/p2-regressions.test.cjs tests/p3-regressions.test.cjs tests/import-roundtrip.test.cjs`.
+`node --test tests/p1-regressions.test.cjs tests/p2-regressions.test.cjs tests/p3-regressions.test.cjs tests/import-roundtrip.test.cjs tests/title-search.test.cjs`.
 Ces tests couvrent les sauvegardes, les imports, les connexions, les images,
 le texte du PNG, la réorganisation, l’historique, le rendu des liaisons et
-l’aller-retour export/import au-delà des seuils d’avertissement,
+l’aller-retour export/import au-delà des seuils d’avertissement, le titre éditable
+et la recherche (correspondances, pagination, branches repliées et raccourcis),
 avec un stockage isolé en mémoire.
 Ils ne lisent ni ne modifient les cartes du navigateur.

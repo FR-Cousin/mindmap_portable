@@ -34,7 +34,7 @@
     .app {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
       height: 100vh;
       height: 100dvh;
     }
@@ -75,6 +75,22 @@
 
     .brand-title { font-size: 14px; font-weight: 750; line-height: 1.1; }
     .brand-subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .map-bar { position: relative; z-index: 35; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: white; border-bottom: 1px solid var(--border); }
+    .map-title-field { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: 12px; color: var(--muted); }
+    #mapTitle { min-width: 0; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 7px; font-size: 14px; font-weight: 650; color: var(--text); background: white; }
+    #mapTitle:hover { border-color: var(--border); }
+    #mapTitle:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .search-panel { position: absolute; top: calc(100% + 6px); right: 12px; width: min(440px, calc(100vw - 24px)); max-height: min(480px, 60dvh); display: flex; flex-direction: column; gap: 10px; padding: 14px; background: white; border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+    .search-panel[hidden] { display: none; }
+    .search-heading { display: flex; align-items: center; gap: 8px; }
+    #searchInput { flex: 1; min-width: 0; width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; }
+    #searchInput:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .search-help, #searchStatus { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .search-results { overflow-y: auto; min-height: 0; margin: 0; padding: 2px; list-style: none; display: grid; gap: 6px; }
+    .search-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
+    .search-results button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .search-result-kind { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; color: var(--muted); }
 
     .tool-group { display: flex; align-items: center; gap: 5px; }
     .view-controls { flex-wrap: wrap; max-width: 100%; }
@@ -785,6 +801,21 @@
     </div>
   </header>
 
+  <div class="map-bar">
+    <label class="map-title-field" for="mapTitle"><span>Carte</span><input id="mapTitle" type="text" maxlength="200" aria-label="Titre de la carte" title="Titre enregistré automatiquement · Entrée pour terminer" /></label>
+    <button type="button" class="tool-button" id="searchBtn" aria-expanded="false" aria-controls="searchPanel" title="Rechercher dans la carte (Ctrl+F)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><span>Rechercher</span>
+    </button>
+    <section class="search-panel" id="searchPanel" aria-label="Recherche dans la carte" hidden>
+      <div class="search-heading"><input id="searchInput" type="search" aria-label="Rechercher un texte, un événement ou une liaison" placeholder="Texte, événement, liaison…" autocomplete="off" /><button type="button" class="panel-button" id="closeSearchBtn" aria-label="Fermer la recherche" title="Fermer (Échap)">×</button></div>
+      <p class="search-help">Entrée : ouvrir le résultat · F3 / Maj+F3 : suivant / précédent</p>
+      <p id="searchStatus" role="status" aria-live="polite"></p>
+      <ul class="search-results" id="searchResults" aria-label="Résultats de recherche"></ul>
+      <button type="button" class="panel-button" id="searchMoreBtn" hidden>Afficher plus de résultats</button>
+    </section>
+    <span class="sr-only" id="searchAnnouncement" role="status"></span>
+  </div>
+
   <section class="timeline" aria-label="Frise chronologique">
     <div class="timeline-heading">
       <h2>Chronologie <span id="timelineCount"></span></h2>
@@ -811,7 +842,7 @@
   </section>
 
   <main class="workspace">
-    <section class="canvas-wrap" id="canvasWrap" aria-label="Zone de carte mentale">
+    <section class="canvas-wrap" id="canvasWrap" aria-label="Zone de carte mentale" tabindex="-1">
       <div class="grid" id="grid"></div>
       <div class="world" id="world">
         <svg class="edges" id="edgesSvg" aria-hidden="true"></svg>
@@ -1128,6 +1159,154 @@
   let previewTrigger = null;
   let timelineItemWidth = 0;
   let timelineViewportWidth = 0;
+  let titleHistoryTimer = null;
+  let searchTimer = null;
+  let searchResults = [];
+  let searchIndex = -1;
+  let searchLimit = 50;
+  let searchReturnFocus = null;
+
+  function updateMapTitle() {
+    document.getElementById('mapTitle').value = state.title || 'Ma carte mentale';
+    document.title = `${state.title || 'Ma carte mentale'} · MindMap Portable`;
+  }
+
+  function setMapTitle(value) {
+    const title = value.trim().slice(0, 200) || 'Ma carte mentale';
+    if (title === state.title) return;
+    if (!titleHistoryTimer) pushHistory();
+    clearTimeout(titleHistoryTimer);
+    titleHistoryTimer = setTimeout(() => { titleHistoryTimer = null; }, 900);
+    state.title = title;
+    document.title = `${title} · MindMap Portable`;
+    scheduleSave();
+  }
+
+  function finishTitleEdit() {
+    clearTimeout(titleHistoryTimer); titleHistoryTimer = null;
+    updateMapTitle();
+  }
+
+  function normalizeSearch(text) {
+    return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR').replace(/œ/g, 'oe').replace(/\s+/g, ' ').trim();
+  }
+
+  function findSearchResults(query, map = state) {
+    const needle = normalizeSearch(query);
+    if (!needle) return [];
+    const results = [];
+    for (const node of map.nodes) {
+      if ([node.text, node.eventTitle].some(text => normalizeSearch(text).includes(needle))) results.push({ type: 'node', id: node.id });
+    }
+    for (const edge of map.edges) if (normalizeSearch(edge.label).includes(needle)) results.push({ type: 'edge', id: edge.id });
+    return results;
+  }
+
+  function searchLabel(result) {
+    const node = result.type === 'node' ? getNode(result.id) : null;
+    const edge = result.type === 'edge' ? state.edges.find(edge => edge.id === result.id) : null;
+    const shorten = text => {
+      const chars = Array.from(String(text || '').slice(0, 242));
+      return chars.slice(0, 120).join('') + (chars.length > 120 ? '…' : '');
+    };
+    return node ? shorten([node.eventTitle, node.text].filter(Boolean).join(' — ')) || 'Étiquette vide'
+      : edge ? shorten(edge.label) : 'Résultat indisponible';
+  }
+
+  function refreshSearchResults() {
+    clearTimeout(searchTimer); searchTimer = null;
+    const previous = searchResults[searchIndex];
+    const query = document.getElementById('searchInput').value;
+    searchResults = findSearchResults(query);
+    searchIndex = previous ? searchResults.findIndex(item => item.type === previous.type && item.id === previous.id) : -1;
+    searchLimit = Math.max(searchLimit, Math.ceil((searchIndex + 1) / 50) * 50);
+    const fragment = document.createDocumentFragment();
+    searchResults.slice(0, searchLimit).forEach((result, index) => {
+      const item = document.createElement('li'), button = document.createElement('button');
+      button.type = 'button'; button.className = 'panel-button'; button.dataset.searchIndex = index;
+      button.setAttribute('aria-current', String(index === searchIndex));
+      const kind = document.createElement('span'); kind.className = 'search-result-kind';
+      kind.textContent = result.type === 'node' ? 'Étiquette' : 'Liaison';
+      const label = document.createElement('span'); label.textContent = searchLabel(result);
+      button.append(kind, label);
+      button.addEventListener('click', () => focusSearchResult(result));
+      item.appendChild(button); fragment.appendChild(item);
+    });
+    document.getElementById('searchResults').replaceChildren(fragment);
+    document.getElementById('searchStatus').textContent = !normalizeSearch(query) ? 'Recherchez dans toute la carte, y compris les branches repliées.'
+      : !searchResults.length ? 'Aucun résultat.' : `${searchResults.length} résultat${searchResults.length > 1 ? 's' : ''}${searchResults.length > searchLimit ? ` · ${searchLimit} affichés` : ''}`;
+    document.getElementById('searchMoreBtn').hidden = searchResults.length <= searchLimit;
+  }
+
+  function queueSearchRefresh() {
+    if (document.getElementById('searchPanel').hidden) return;
+    clearTimeout(searchTimer); searchTimer = setTimeout(refreshSearchResults, 120);
+  }
+
+  function openSearch() {
+    hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    const panel = document.getElementById('searchPanel');
+    if (panel.hidden) searchReturnFocus = document.activeElement;
+    panel.hidden = false; document.getElementById('searchBtn').setAttribute('aria-expanded', 'true');
+    refreshSearchResults();
+    const input = document.getElementById('searchInput'); input.focus(); input.select();
+  }
+
+  function closeSearch(restoreFocus = true) {
+    clearTimeout(searchTimer); searchTimer = null;
+    document.getElementById('searchPanel').hidden = true;
+    document.getElementById('searchBtn').setAttribute('aria-expanded', 'false');
+    if (restoreFocus) (searchReturnFocus?.isConnected ? searchReturnFocus : document.getElementById('searchBtn')).focus();
+  }
+
+  function revealSearchAncestors(ids) {
+    const parents = new Map();
+    for (const edge of state.edges) {
+      if (!parents.has(edge.target)) parents.set(edge.target, []);
+      parents.get(edge.target).push(edge.source);
+    }
+    const ancestors = new Set(), visited = new Set(ids), pending = [...ids];
+    while (pending.length) for (const parent of parents.get(pending.pop()) || []) {
+      ancestors.add(parent);
+      if (!visited.has(parent)) { visited.add(parent); pending.push(parent); }
+    }
+    const folded = state.nodes.filter(node => node.collapsed && ancestors.has(node.id));
+    if (folded.length) { pushHistory(); folded.forEach(node => { node.collapsed = false; }); }
+  }
+
+  function focusSearchResult(result) {
+    refreshSearchResults();
+    searchIndex = searchResults.findIndex(item => item.type === result.type && item.id === result.id);
+    if (searchIndex < 0) { showToast('Ce résultat n’est plus disponible.'); return; }
+    const edge = result.type === 'edge' ? state.edges.find(edge => edge.id === result.id) : null;
+    const nodes = (edge ? [getNode(edge.source), getNode(edge.target)] : [getNode(result.id)]).filter(Boolean);
+    if (!nodes.length) return;
+    stopConnectMode(); explorationMode = false; explorationNodeId = null;
+    revealSearchAncestors(nodes.map(node => node.id));
+    closeSearch(false);
+    if (window.matchMedia('(max-width: 599px)').matches) {
+      el.inspector.classList.remove('mobile-open'); el.inspectorToggle.classList.remove('active');
+      el.inspectorToggle.setAttribute('aria-expanded', 'false'); el.inspectorToggle.title = 'Afficher les propriétés';
+    }
+    renderNodes(); selectItem(result.type, result.id);
+    const left = Math.min(...nodes.map(node => node.x)), top = Math.min(...nodes.map(node => node.y));
+    const width = Math.max(...nodes.map(node => node.x + node.width)) - left;
+    const height = Math.max(...nodes.map(node => node.y + getNodeHeight(node))) - top;
+    const rect = el.canvas.getBoundingClientRect();
+    state.view.scale = clamp(Math.min(Math.max(1, state.view.scale), Math.max(1, rect.width - 60) / width, Math.max(1, rect.height - 60) / height), MIN_ZOOM, MAX_ZOOM);
+    state.view.x = rect.width / 2 - (left + width / 2) * state.view.scale;
+    state.view.y = rect.height / 2 - (top + height / 2) * state.view.scale;
+    applyView(); scheduleSave();
+    document.getElementById('searchAnnouncement').textContent = `Résultat ${searchIndex + 1} sur ${searchResults.length} : ${searchLabel(result)}`;
+    (edge ? el.canvas : el.nodes.querySelector(`[data-node-id="${CSS.escape(result.id)}"]`))?.focus({ preventScroll: true });
+  }
+
+  function nextSearchResult(step = 1) {
+    refreshSearchResults();
+    if (!searchResults.length) { openSearch(); return; }
+    const start = searchIndex < 0 ? (step < 0 ? 0 : -1) : searchIndex;
+    focusSearchResult(searchResults[(start + step + searchResults.length) % searchResults.length]);
+  }
 
   function createEmptyState() {
     return {
@@ -1168,6 +1347,8 @@
   }
 
   function pushHistory() {
+    clearTimeout(titleHistoryTimer); titleHistoryTimer = null;
+    clearTimeout(textHistoryTimer); textHistoryTimer = null;
     clearTimeout(eventHistoryTimer); eventHistoryTimer = null;
     history.push(snapshot());
     if (history.length > HISTORY_LIMIT) history.shift();
@@ -1176,6 +1357,8 @@
   }
 
   function restoreSnapshot(snap) {
+    clearTimeout(titleHistoryTimer); titleHistoryTimer = null;
+    searchIndex = -1;
     clearTimeout(eventHistoryTimer); eventHistoryTimer = null;
     clearTimeout(textHistoryTimer); textHistoryTimer = null;
     formatPopup.hidden = true; textSelection = null;
@@ -1436,6 +1619,7 @@
   }
 
   function scheduleSave() {
+    queueSearchRefresh();
     mapRevision++;
     hideTimelinePreview();
     clearTimeout(saveTimer);
@@ -2120,6 +2304,8 @@
   }
 
   function renderAll() {
+    updateMapTitle();
+    if (!document.getElementById('searchPanel').hidden) refreshSearchResults();
     closeFontSizeMenu();
     formatPopup.hidden = true; textSelection = null;
     renderNodes();
@@ -3717,6 +3903,7 @@
       // At that boundary neither the current map nor its history has changed.
       pushHistory();
       state = imported;
+      searchIndex = -1;
       explorationNodeId = null;
       selected = null;
       selectedNodeIds.clear();
@@ -3928,6 +4115,7 @@
   function resetMap() {
     pushHistory();
     state = createEmptyState();
+    searchIndex = -1;
     explorationNodeId = null;
     selected = null;
     selectedNodeIds.clear();
@@ -3959,6 +4147,27 @@
   function onKeyDown(event) {
     // Let the modal handle text input, Enter, Escape and its own focus loop.
     if (el.eventDialog.open || el.newModal.open || document.getElementById('layoutDialog').open) return;
+    if (event.isComposing) return;
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && event.key.toLowerCase() === 'f') {
+      event.preventDefault(); openSearch(); return;
+    }
+    if (event.key === 'F3') {
+      event.preventDefault(); nextSearchResult(event.shiftKey ? -1 : 1); return;
+    }
+    const searchPanel = document.getElementById('searchPanel');
+    if (event.key === 'Escape' && !searchPanel.hidden) {
+      event.preventDefault(); closeSearch(); return;
+    }
+    if (searchPanel.contains(event.target)) {
+      // Text undo, deletion and selection stay inside the search controls.
+      if (ctrl && event.key.toLowerCase() === 's') {
+        event.preventDefault(); exportJson();
+      } else if (event.target === document.getElementById('searchInput') && event.key === 'Enter' && !ctrl && !event.altKey) {
+        event.preventDefault(); nextSearchResult(event.shiftKey ? -1 : 1);
+      }
+      return;
+    }
     if (event.target.closest('.timeline') && ['+', '=', '-', '0'].includes(event.key)) {
       event.preventDefault();
       setTimelineZoom(event.key === '0' ? 1 : normalizeTimelineZoom(state.timelineZoom) * (event.key === '-' ? .8 : 1.25));
@@ -3968,7 +4177,6 @@
       hideTimelinePreview(); event.preventDefault(); return;
     }
     const typing = isTypingTarget(event.target);
-    const ctrl = event.ctrlKey || event.metaKey;
 
     if (ctrl && event.target.closest('.node-content.editing') && ['b', 'i', 'u'].includes(event.key.toLowerCase())) {
       event.preventDefault();
@@ -4058,6 +4266,30 @@
     const file = [...event.dataTransfer.files].find(f => f.type.startsWith('image/'));
     if (file) readImageFile(file);
   });
+
+  const mapTitleInput = document.getElementById('mapTitle');
+  mapTitleInput.addEventListener('input', () => setMapTitle(mapTitleInput.value));
+  mapTitleInput.addEventListener('blur', finishTitleEdit);
+  mapTitleInput.addEventListener('keydown', event => {
+    if (!event.isComposing && (event.key === 'Enter' || event.key === 'Escape')) {
+      event.preventDefault(); event.stopPropagation(); mapTitleInput.blur();
+    }
+  });
+  document.getElementById('searchBtn').addEventListener('click', () => {
+    if (document.getElementById('searchPanel').hidden) openSearch(); else closeSearch();
+  });
+  document.getElementById('closeSearchBtn').addEventListener('click', () => closeSearch());
+  document.getElementById('searchInput').addEventListener('input', () => {
+    searchIndex = -1; searchLimit = 50; queueSearchRefresh();
+  });
+  document.getElementById('searchMoreBtn').addEventListener('click', () => {
+    const firstNew = searchLimit;
+    searchLimit += 50; refreshSearchResults();
+    document.querySelector(`[data-search-index="${firstNew}"]`)?.focus();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!document.getElementById('searchPanel').hidden && !event.target.closest('#searchPanel, #searchBtn')) closeSearch(false);
+  }, true);
 
   el.addNodeBtn.addEventListener('click', addNodeAtCenter);
   el.addChildBtn.addEventListener('click', addChild);

@@ -16,7 +16,10 @@ assert.ok(startup > 0, 'Application startup marker is present');
 const bridge = `
   const actualRenderEdges = renderEdges;
   let edgeDraws = 0;
-  renderAll = () => {}; updateButtons = () => {};
+  renderAll = () => {
+    updateMapTitle();
+    if (!document.getElementById('searchPanel').hidden) refreshSearchResults();
+  }; updateButtons = () => {};
   renderEdges = () => { edgeDraws++; if (testRealEdges) actualRenderEdges(); };
   renderSelection = () => {}; updateInspector = () => {}; updateStatus = () => {}; fitView = () => {};
   hideTimelinePreview = () => {}; showToast = message => testMessages.push(message);
@@ -29,6 +32,8 @@ const bridge = `
     readImageFile, removeImage, richTextGraphemes, richCharacters, drawRichText, onKeyDown,
     automaticLayout, layoutWorkerSource, autoArrangeMap, cancelAutoArrange,
     renderEdges, requestEdgesRender, onPointerMove, onPointerUp, onNodePointerDown, beginCanvasPan,
+    setMapTitle, finishTitleEdit, normalizeSearch, findSearchResults, refreshSearchResults,
+    openSearch, closeSearch, revealSearchAncestors, focusSearchResult,
     get edgeDraws() { return edgeDraws; },
     select(id) { selectItem('node', id); },
     setCompressor(fn) { compressImage = fn; },
@@ -61,6 +66,7 @@ class Element {
   close() { this.open = false; }
   showModal() { this.open = true; }
   focus() {}
+  select() {}
   setPointerCapture() {}
   getBoundingClientRect() { return { x: 0, y: 0, left: 0, top: 0, width: 1200, height: 800 }; }
   contains(node) { return node === this || this.children.some(child => child.contains?.(node)); }
@@ -108,6 +114,7 @@ function makePage(storage = sharedStorage(), locks = lockManager(), options = {}
   document.createElement = () => new Element();
   document.createElementNS = () => new Element();
   document.createDocumentFragment = () => new Element();
+  document.getElementById('searchPanel').hidden = true;
   const window = new Element();
   window.confirm = () => true;
   const timers = new Map(); let timerId = 0;
