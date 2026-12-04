@@ -72,16 +72,20 @@ test('A separate map action or elapsed typing group starts a new title undo step
   api.undo(); assert.equal(api.state.title, 'Troisième');
 });
 
-test('Import, new map, undo and redo synchronize the editable title', () => {
-  const page = makePage(); page.api.state = graph();
+test('Import, new map and library navigation synchronize the editable title without crossing undo histories', async () => {
+  const page = makePage(sharedStorage(JSON.stringify(graph()))); await page.start();
   page.api.setMapTitle('Carte renommée'); page.api.finishTitleEdit();
   page.api.importJsonFile({ size: 100 });
   page.readers[0].complete(JSON.stringify({ ...graph(), title: 'Carte importée' }));
+  const importedId = page.api.activeMapId;
   assert.equal(page.document.getElementById('mapTitle').value, 'Carte importée');
-  page.api.undo(); assert.equal(page.document.getElementById('mapTitle').value, 'Carte renommée');
-  page.api.redo(); assert.equal(page.document.getElementById('mapTitle').value, 'Carte importée');
-  page.api.resetMap(); assert.equal(page.document.getElementById('mapTitle').value, 'Ma carte mentale');
   page.api.undo(); assert.equal(page.document.getElementById('mapTitle').value, 'Carte importée');
+  page.api.openLibraryMap('legacy'); assert.equal(page.document.getElementById('mapTitle').value, 'Carte renommée');
+  page.api.openLibraryMap(importedId); assert.equal(page.document.getElementById('mapTitle').value, 'Carte importée');
+  page.api.resetMap(); assert.equal(page.document.getElementById('mapTitle').value, 'Ma carte mentale');
+  page.api.undo(); assert.equal(page.document.getElementById('mapTitle').value, 'Ma carte mentale');
+  page.api.openLibraryMap(importedId); assert.equal(page.document.getElementById('mapTitle').value, 'Carte importée');
+  await page.close();
 });
 
 test('Quick edits alternating node text and map title remain three distinct undo steps', () => {
@@ -113,6 +117,49 @@ test('Search uses literal substrings, ignores an empty query and never mutates t
   assert.deepEqual(results(api, ' \n\t '), []);
   assert.deepEqual(results(api, 'ID_inexistant'), []);
   assert.equal(JSON.stringify(api.state), before); assert.equal(api.historyLength, 0);
+});
+
+test('Highlight offsets preserve original accents, ligatures, emoji and whitespace for every occurrence', () => {
+  const { api } = makePage();
+  const matches = (text, query) => Array.from(api.searchMatchOffsets(text, query), ({ start, end }) => text.slice(start, end));
+  assert.deepEqual(matches('🌞 ÉTÉ, e\u0301te\u0301 et été', 'ete'), ['ÉTÉ', 'e\u0301te\u0301', 'été']);
+  assert.deepEqual(matches('Un CŒUR et un cœur', 'coeur'), ['CŒUR', 'cœur']);
+  assert.deepEqual(matches('Réunion\n  finale', ' reunion finale '), ['Réunion\n  finale']);
+  assert.deepEqual(matches('Un texte [a+b].* sans regex', '[a+b].*'), ['[a+b].*']);
+  assert.deepEqual(matches('😀 puis 😀', '😀'), ['😀', '😀']);
+  assert.deepEqual(matches('Texte intact', ' \n '), []);
+  assert.deepEqual(matches('Texte intact', 'absent'), []);
+});
+
+test('Highlight ranges cross formatting boundaries without modifying the text nodes', () => {
+  const page = makePage();
+  const parts = [{ textContent: 'Un c' }, { textContent: 'œur' }, { textContent: ' en é' }, { textContent: 'té' }];
+  page.document.createTreeWalker = () => { let index = 0; return { nextNode: () => parts[index++] }; };
+  page.document.createRange = () => ({
+    setStart(node, offset) { this.startContainer = node; this.startOffset = offset; },
+    setEnd(node, offset) { this.endContainer = node; this.endOffset = offset; }
+  });
+  const range = page.api.searchTextRanges({}, 'coeur en ete')[0];
+  assert.equal(range.startContainer, parts[0]); assert.equal(range.startOffset, 3);
+  assert.equal(range.endContainer, parts[3]); assert.equal(range.endOffset, 2);
+  assert.deepEqual(parts.map(part => part.textContent), ['Un c', 'œur', ' en é', 'té']);
+});
+
+test('Search highlights survive closing the result list for navigation, clear explicitly, and do not enter saves or history', () => {
+  const highlights = new Map(), page = makePage(undefined, undefined, { highlights });
+  page.api.state = graph(); const before = JSON.stringify(page.api.state);
+  search(page, 'ete');
+  assert.equal(highlights.has('mindmap-search'), true);
+  page.api.closeSearch(false, false);
+  assert.equal(highlights.has('mindmap-search'), true);
+  page.api.closeSearch(false);
+  assert.equal(highlights.has('mindmap-search'), false);
+  page.api.openSearch();
+  assert.equal(highlights.has('mindmap-search'), true);
+  search(page, '');
+  assert.equal(highlights.has('mindmap-search'), false);
+  assert.equal(JSON.stringify(page.api.state), before);
+  assert.equal(page.api.historyLength, 0); assert.equal(page.api.dirty, false);
 });
 
 test('All results remain searchable on a large collapsed map while only 50 are rendered initially', () => {
@@ -197,14 +244,23 @@ test('Search input isolates map shortcuts but still permits explicit JSON export
   assert.equal(page.downloads.at(-1).filename, 'Titre-a-conserver.mindmap.json');
 });
 
-test('Ctrl+F opens the search and Escape closes it; modal dialogs suspend search shortcuts', () => {
-  const page = makePage(); page.api.state = graph();
+test('Ctrl+F toggles search even while typing; Escape closes it and modal dialogs suspend search shortcuts', () => {
+  const highlights = new Map(), page = makePage(undefined, undefined, { highlights }); page.api.state = graph();
   const target = { closest() { return null; } };
   const panel = page.document.getElementById('searchPanel');
   page.document.getElementById('timelinePreview').hidden = true;
   const key = (key, ctrlKey = false) => page.api.onKeyDown({ key, ctrlKey, target, preventDefault() {} });
   key('f', true); assert.equal(panel.hidden, false);
   assert.equal(page.document.getElementById('searchBtn').attributes.get('aria-expanded'), 'true');
+  search(page, 'ete');
+  assert.equal(highlights.has('mindmap-search'), true);
+  let prevented = false;
+  page.api.onKeyDown({ key: 'f', ctrlKey: true, target: page.document.getElementById('searchInput'), preventDefault() { prevented = true; } });
+  assert.equal(prevented, true); assert.equal(panel.hidden, true);
+  assert.equal(page.document.getElementById('searchBtn').attributes.get('aria-expanded'), 'false');
+  assert.equal(highlights.has('mindmap-search'), false);
+  key('f', true); assert.equal(panel.hidden, false);
+  assert.equal(highlights.has('mindmap-search'), true);
   key('Escape'); assert.equal(panel.hidden, true);
   assert.equal(page.document.getElementById('searchBtn').attributes.get('aria-expanded'), 'false');
   page.document.getElementById('newModal').open = true;

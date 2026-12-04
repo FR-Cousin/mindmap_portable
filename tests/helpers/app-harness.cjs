@@ -9,19 +9,24 @@ const vm = require('node:vm');
 
 const KEY = 'mindmap-portable-v1';
 const PREFIX = KEY + ':recovery:';
+const LIBRARY_KEY = KEY + ':library';
+const mapKey = id => id === 'legacy' ? KEY : KEY + ':map:' + id;
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'MindMap_Portable.html'), 'utf8');
 const source = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const startup = source.lastIndexOf('\n  loadLocal();');
 assert.ok(startup > 0, 'Application startup marker is present');
 const bridge = `
   const actualRenderEdges = renderEdges;
+  const actualUpdateInspector = updateInspector;
   let edgeDraws = 0;
   renderAll = () => {
     updateMapTitle();
     if (!document.getElementById('searchPanel').hidden) refreshSearchResults();
+    if (testRealInspector) actualUpdateInspector();
+    if (testRealTimeline) renderTimeline();
   }; updateButtons = () => {};
   renderEdges = () => { edgeDraws++; if (testRealEdges) actualRenderEdges(); };
-  renderSelection = () => {}; updateInspector = () => {}; updateStatus = () => {}; fitView = () => {};
+  renderSelection = () => {}; updateInspector = () => { if (testRealInspector) actualUpdateInspector(); }; updateStatus = () => {}; fitView = () => {};
   hideTimelinePreview = () => {}; showToast = message => testMessages.push(message);
   downloadBlob = (blob, filename) => testDownloads.push({ blob, filename });
   globalThis.app = {
@@ -33,9 +38,20 @@ const bridge = `
     automaticLayout, layoutWorkerSource, autoArrangeMap, cancelAutoArrange,
     renderEdges, requestEdgesRender, onPointerMove, onPointerUp, onNodePointerDown, beginCanvasPan,
     setMapTitle, finishTitleEdit, normalizeSearch, findSearchResults, refreshSearchResults,
+    searchMatchOffsets, searchTextRanges, refreshSearchHighlights, clearSearchHighlights,
     openSearch, closeSearch, revealSearchAncestors, focusSearchResult,
+    openLibrary, openLibraryMap, duplicateLibraryMap, renderLibrary,
+    openLibraryMenu, closeLibraryMenu, renderLibraryMenu, onLibraryMenuKeyDown,
+    focusMapTitle, updateZoomInput, applyZoomInput, setZoom, updateInspector, deleteInspectedEdge,
+    updateTimelineZoomInput, applyTimelineZoomInput, setTimelineZoom,
+    timelineEntries, timelineNodes, setTimelineVisibility, renderTimeline,
+    renderTimelineFilters, updateTimelineFilterControls, openTimelineFilters, closeTimelineFilters,
+    get activeMapId() { return activeMapId; }, get libraryIds() { return libraryIds; },
     get edgeDraws() { return edgeDraws; },
     select(id) { selectItem('node', id); },
+    selectEdge(id) { selectItem('edge', id); },
+    clearSelection, setNodeSelection,
+    get selected() { return selected; },
     setCompressor(fn) { compressImage = fn; },
     get connectMode() { return connectMode; }, get job() { return layoutJob; },
     get historyLength() { return history.length; },
@@ -49,7 +65,13 @@ const script = new vm.Script(source.slice(0, startup) + bridge);
 class Element {
   constructor() {
     this.children = []; this.style = { setProperty() {} }; this.dataset = {};
-    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+    const classes = new Set();
+    this.classList = {
+      add(...names) { names.forEach(name => classes.add(name)); },
+      remove(...names) { names.forEach(name => classes.delete(name)); },
+      toggle(name, force) { const add = force === undefined ? !classes.has(name) : force; if (add) classes.add(name); else classes.delete(name); return add; },
+      contains(name) { return classes.has(name); }
+    };
     this.handlers = new Map(); this.attributes = new Map(); this.value = ''; this.hidden = false; this.offsetHeight = 72;
   }
   get options() { return this.children; }
@@ -61,12 +83,15 @@ class Element {
   addEventListener(type, fn) { const list = this.handlers.get(type) || []; list.push(fn); this.handlers.set(type, list); }
   dispatch(type, event = {}) { for (const fn of this.handlers.get(type) || []) fn(event); }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
   removeAttribute(name) { this.attributes.delete(name); }
   hasAttribute(name) { return this.attributes.has(name); }
   close() { this.open = false; }
   showModal() { this.open = true; }
-  focus() {}
-  select() {}
+  focus() { if (this.ownerDocument) this.ownerDocument.activeElement = this; this.dispatch('focus'); }
+  blur() { if (this.ownerDocument?.activeElement === this) this.ownerDocument.activeElement = null; this.dispatch('blur'); }
+  select() { this.selectionStart = 0; this.selectionEnd = this.value.length; }
+  setCustomValidity(message) { this.validationMessage = message; }
   setPointerCapture() {}
   getBoundingClientRect() { return { x: 0, y: 0, left: 0, top: 0, width: 1200, height: 800 }; }
   contains(node) { return node === this || this.children.some(child => child.contains?.(node)); }
@@ -108,13 +133,15 @@ function makePage(storage = sharedStorage(), locks = lockManager(), options = {}
   const elements = new Map();
   const document = new Element();
   document.getElementById = id => {
-    if (!elements.has(id)) elements.set(id, new Element());
+    if (!elements.has(id)) { const element = new Element(); element.id = id; element.ownerDocument = document; elements.set(id, element); }
     return elements.get(id);
   };
-  document.createElement = () => new Element();
-  document.createElementNS = () => new Element();
-  document.createDocumentFragment = () => new Element();
+  document.createElement = tag => { const element = new Element(); element.tagName = tag?.toUpperCase(); element.ownerDocument = document; return element; };
+  document.createElementNS = (_, tag) => document.createElement(tag);
+  document.createDocumentFragment = () => document.createElement();
   document.getElementById('searchPanel').hidden = true;
+  document.getElementById('libraryMenu').hidden = true;
+  document.getElementById('timelineFilterPanel').hidden = true;
   const window = new Element();
   window.confirm = () => true;
   const timers = new Map(); let timerId = 0;
@@ -129,8 +156,9 @@ function makePage(storage = sharedStorage(), locks = lockManager(), options = {}
   const sandbox = {
     document, window, localStorage: storage, navigator: { locks },
     location: { protocol: 'file:', pathname: '/test/MindMap_Portable.html' },
-    console: { warn() {}, error() {} }, Blob, testDownloads: [], testMessages: [], testRealEdges: options.realEdges,
-    FileReader, CSS: { escape: value => value },
+    console: { warn() {}, error() {} }, Blob, testDownloads: [], testMessages: [], testRealEdges: options.realEdges, testRealInspector: options.realInspector, testRealTimeline: options.realTimeline,
+    FileReader, CSS: { escape: value => value, highlights: options.highlights },
+    Highlight: options.highlights ? class extends Set {} : undefined, NodeFilter: { SHOW_TEXT: 4 },
     HTMLInputElement: class {}, HTMLTextAreaElement: class {}, HTMLSelectElement: class {},
     Worker: options.Worker,
     URL: { createObjectURL(blob) { const url = 'blob:test-' + urls.size; urls.set(url, blob); return url; },
@@ -153,4 +181,4 @@ function makePage(storage = sharedStorage(), locks = lockManager(), options = {}
 
 async function settle() { for (let i = 0; i < 6; i++) await Promise.resolve(); }
 
-module.exports = { KEY, PREFIX, html, makePage, sharedStorage, lockManager, settle };
+module.exports = { KEY, PREFIX, LIBRARY_KEY, mapKey, html, makePage, sharedStorage, lockManager, settle };

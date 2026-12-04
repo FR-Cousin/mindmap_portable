@@ -34,12 +34,13 @@
     .app {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
       height: 100vh;
       height: 100dvh;
     }
 
     .toolbar {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       min-width: 0;
@@ -76,9 +77,7 @@
     .brand-title { font-size: 14px; font-weight: 750; line-height: 1.1; }
     .brand-subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    .map-bar { position: relative; z-index: 35; display: flex; align-items: center; gap: 12px; padding: 6px 12px; background: white; border-bottom: 1px solid var(--border); }
-    .map-title-field { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: 12px; color: var(--muted); }
-    #mapTitle { min-width: 0; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 7px; font-size: 14px; font-weight: 650; color: var(--text); background: white; }
+    #mapTitle { min-width: 0; width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 14px; font-weight: 650; color: var(--text); background: white; }
     #mapTitle:hover { border-color: var(--border); }
     #mapTitle:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
     .search-panel { position: absolute; top: calc(100% + 6px); right: 12px; width: min(440px, calc(100vw - 24px)); max-height: min(480px, 60dvh); display: flex; flex-direction: column; gap: 10px; padding: 14px; background: white; border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
@@ -88,9 +87,11 @@
     #searchInput:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
     .search-help, #searchStatus { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
     .search-results { overflow-y: auto; min-height: 0; margin: 0; padding: 2px; list-style: none; display: grid; gap: 6px; }
-    .search-results button { width: 100%; text-align: left; overflow-wrap: anywhere; }
-    .search-results button[aria-current="true"] { border-color: var(--accent); background: var(--accent-soft); }
-    .search-result-kind { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 500; color: var(--muted); }
+    .search-results button { width: 100%; display: flex; align-items: baseline; gap: 9px; border: 0; text-align: left; }
+    .search-results button[aria-current="true"] { background: var(--accent-soft); }
+    .search-result-kind { flex: 0 0 auto; font-size: 11px; font-weight: 500; color: var(--muted); }
+    .search-result-label { min-width: 0; overflow-wrap: anywhere; }
+    ::highlight(mindmap-search) { background-color: #ffd166; color: #422006; }
 
     .tool-group { display: flex; align-items: center; gap: 5px; }
     .view-controls { flex-wrap: wrap; max-width: 100%; }
@@ -121,9 +122,30 @@
     .tool-button.danger:hover { color: var(--danger); background: #fff0ee; }
     .tool-button:disabled { opacity: .42; cursor: default; background: transparent; }
     .tool-button svg { width: 17px; height: 17px; stroke-width: 2; }
+    .tool-button.icon-only { width: 32px; min-width: 32px; padding: 0; }
 
     .toolbar-spacer { flex: 1; }
-    .zoom-value { min-width: 64px; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .zoom-controls { display: flex; align-items: center; flex: none; gap: 0; border: 1px solid var(--border); border-radius: 8px; height: 30px; }
+    .zoom-controls .tool-button { width: 26px; min-width: 26px; height: 28px; padding: 0; border-radius: 7px; font-size: 16px; }
+    .zoom-field { display: flex; align-items: center; color: var(--muted); font-size: 11px; padding-right: 3px; }
+    .zoom-value { width: 43px; min-width: 0; padding: 3px 1px; border: 0; border-radius: 4px; background: transparent; text-align: center; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
+    .zoom-value:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .library-control { position: relative; }
+    #libraryBtn { gap: 5px; }
+    #libraryBtn svg { width: 12px; height: 12px; }
+    .library-menu { position: absolute; top: calc(100% + 6px); left: 0; width: min(280px, calc(100vw - 24px)); padding: 6px; border: 1px solid var(--border); border-radius: 9px; background: white; box-shadow: var(--shadow); z-index: 40; }
+    .library-menu[hidden] { display: none; }
+    .library-menu-heading { display: flex; justify-content: space-between; align-items: center; padding-left: 8px; color: var(--muted); font-size: 11px; }
+    .library-menu-list { max-height: min(300px, 50dvh); overflow-y: auto; }
+    .library-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 5px; text-align: left; background: white; font-size: 13px; cursor: pointer; }
+    .library-menu-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .library-menu-item::before { content: ''; width: 14px; flex: none; }
+    .library-menu-item[aria-checked="true"]::before { content: '✓'; color: var(--accent); }
+    .library-menu-item:hover, .library-menu-item[aria-checked="true"] { background: var(--accent-soft); }
+    .library-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .library-menu-item:disabled { opacity: .5; cursor: default; }
+    #libraryMenuStatus { margin: 0; padding: 0 8px; font-size: 12px; color: var(--danger); line-height: 1.4; }
+    #libraryMenuStatus:not(:empty) { padding-block: 8px; }
 
     .workspace {
       min-width: 0;
@@ -134,18 +156,31 @@
     }
 
     .timeline { min-width: 0; background: #fff; border-bottom: 1px solid var(--border); padding: 8px 12px 0; }
-    .timeline-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+    .timeline-heading { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
     .timeline-heading h2 { font-size: 13px; margin: 0; }
     .timeline-hint { color: var(--muted); font-size: 11px; }
     .timeline-heading button { white-space: nowrap; }
-    .timeline-periods-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; }
-    .timeline-periods-toggle svg { width: 14px; height: 14px; }
-    .timeline-periods-toggle[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); border-color: #aebff1; }
-    .timeline-periods-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .timeline-periods-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 2px; margin: 0; font-size: 12px; font-weight: 650; cursor: pointer; }
+    .timeline-periods-toggle input, .timeline-filter-item input { width: 15px; height: 15px; margin: 0; flex: 0 0 auto; accent-color: var(--accent); cursor: pointer; }
+    .timeline-periods-toggle:has(input:disabled) { opacity: .45; cursor: default; }
+    #timelineFilterBtn { display: inline-flex; align-items: center; justify-content: center; width: 30px; min-height: 30px; padding: 0; border: 0; background: transparent; }
+    #timelineFilterBtn svg { width: 14px; height: 14px; }
+    #timelineFilterBtn.active { color: var(--accent); background: var(--accent-soft); }
+    .timeline-filter-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; width: min(360px, calc(100vw - 24px)); padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: white; box-shadow: var(--shadow); }
+    .timeline-filter-panel[hidden] { display: none; }
+    .timeline-filter-actions { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+    .timeline-filter-actions .panel-button { border: 0; min-width: 0; min-height: 30px; padding: 5px 4px; font-size: 11px; white-space: normal; }
+    #timelineFilterStatus { flex: 0 0 auto; margin: 0 0 0 auto; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    #timelineFilterStatus:empty { display: none; }
+    .timeline-filter-empty { margin: 6px; color: var(--muted); font-size: 12px; }
+    #timelineFilterList { max-height: min(330px, 42dvh); overflow-y: auto; overscroll-behavior: contain; }
+    .timeline-filter-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .timeline-filter-group + .timeline-filter-group { margin-top: 8px; }
+    .timeline-filter-group legend { padding: 3px 6px; font-size: 11px; color: var(--muted); }
+    .timeline-filter-item { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 6px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .timeline-filter-item:hover { background: var(--accent-soft); }
+    .timeline-filter-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .timeline-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-    .timeline-zoom { display: flex; gap: 3px; align-items: center; }
-    .timeline-zoom .panel-button { min-width: 34px; padding: 5px 7px; }
-    #timelineZoomReset { width: 72px; padding-inline: 2px; font-size: 11px; font-variant-numeric: tabular-nums; }
     /* Keep room for the map; long period lists scroll below the event axis. */
     .timeline-scroll { height: 116px; max-height: clamp(150px, 42dvh, 420px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scroll-padding-top: 98px; scroll-padding-bottom: 6px; }
     .timeline-track { --timeline-zoom: 1; display: flex; position: relative; width: max-content; min-width: 100%; height: 98px; margin: 0; padding: 4px 0 8px; list-style: none; }
@@ -521,13 +556,6 @@
     .panel-button.danger { color: var(--danger); }
     .panel-button:disabled { opacity: .45; cursor: default; }
 
-    .connections-panel { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
-    .connections-panel h3 { margin: 0 0 6px; font-size: 12px; }
-    .connections-panel p { margin: 0 0 10px; line-height: 1.5; }
-    .connections-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-    .connections-list button { width: 100%; text-align: left; overflow-wrap: anywhere; line-height: 1.5; }
-    .connections-list button[aria-pressed="true"] { border-color: var(--accent); background: #eaf0ff; }
-
     .inspector-empty {
       margin-top: 42px;
       padding: 18px 12px;
@@ -545,7 +573,12 @@
       border-top: 1px solid var(--border);
     }
     .shortcuts-title { font-size: 12px; font-weight: 750; margin-bottom: 9px; }
-    .shortcut-row { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; margin: 6px 0; }
+    .shortcut-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; margin: 6px 0; }
+    .shortcut-row > span { min-width: 0; }
+    .shortcut-keys { display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; gap: 3px; max-width: 60%; flex: 0 0 auto; }
+    .shortcut-group { margin: 10px 0; }
+    .shortcut-group summary { font-size: 12px; font-weight: 650; cursor: pointer; }
+    .shortcut-note { margin: 6px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.45; }
     kbd {
       border: 1px solid var(--border);
       border-bottom-width: 2px;
@@ -612,6 +645,15 @@
     .modal p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 8px 0 18px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
     #layoutProgress { width: 100%; margin-bottom: 16px; accent-color: var(--accent); }
+    dialog.library-dialog { width: min(660px, calc(100vw - 24px)); }
+    .library-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .library-list { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; max-height: 50dvh; overflow-y: auto; }
+    .library-item { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .library-item[aria-current="true"] { border-color: #aebff1; background: var(--accent-soft); }
+    .library-item strong { display: block; overflow-wrap: anywhere; font-size: 14px; }
+    .library-item small { display: block; color: var(--muted); margin: 5px 0 10px; }
+    .library-item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    #libraryStatus { margin-bottom: 12px; }
 
     .sr-only {
       position: absolute !important;
@@ -685,6 +727,12 @@
     .timeline-periods-hint { margin: 0 0 5px; color: var(--muted); font-size: 11px; }
     .timeline-periods-hint[hidden] { display: none; }
     .period-toggle { display: flex; align-items: center; gap: 7px; margin: -3px 0 15px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .event-display-options { display: flex; align-items: center; gap: 12px; margin: -3px 0 15px; }
+    .event-display-options .period-toggle { margin: 0; }
+    #nodeEventVisible { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 7px; border: 0; font-size: 12px; background: transparent; }
+    #nodeEventVisible[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+    #nodeEventVisible svg { width: 14px; height: 14px; }
+    #nodeEventVisible[aria-pressed="false"] svg { visibility: hidden; }
     #nodeEventKind { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
     #nodeEventEndField[hidden] { display: none; }
     #nodeEventEndAt:invalid { border-color: #c74f4f; }
@@ -755,22 +803,26 @@
 
     <div class="tool-separator"></div>
 
-    <div class="tool-group">
-      <button class="tool-button" id="newBtn" title="Nouvelle carte">
+    <div class="tool-group file-actions" role="group" aria-label="Cartes et fichiers">
+      <div class="library-control" id="libraryControl">
+        <button type="button" class="tool-button" id="libraryBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="libraryMenu" title="Choisir une carte">Mes cartes<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+        <div class="library-menu" id="libraryMenu" role="menu" aria-label="Cartes disponibles" hidden>
+          <div class="library-menu-list" id="libraryMenuList" role="group" aria-label="Choisir une carte"></div>
+          <p id="libraryMenuStatus" role="status" aria-live="polite"></p>
+          <div class="library-menu-heading" role="none"><span id="libraryMenuCount"></span><button type="button" class="tool-button icon-only" id="manageLibraryBtn" role="menuitem" tabindex="-1" aria-label="Gérer les cartes" title="Gérer les cartes : renommer, dupliquer, créer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button></div>
+        </div>
+      </div>
+      <button class="tool-button icon-only" id="newBtn" aria-label="Nouvelle carte" title="Nouvelle carte">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v5h5"/></svg>
-        <span class="desktop-label">Nouveau</span>
       </button>
-      <button class="tool-button" id="importBtn" title="Ouvrir un fichier .mindmap.json">
+      <button class="tool-button icon-only" id="importBtn" aria-label="Ouvrir une carte" title="Ouvrir un fichier .mindmap.json">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19h16V8l-5-5H4z"/><path d="M14 3v6h6M12 12v6M9 15l3 3 3-3"/></svg>
-        <span class="desktop-label">Ouvrir</span>
       </button>
-      <button class="tool-button" id="exportBtn" title="Enregistrer la carte (Ctrl+S)">
+      <button class="tool-button icon-only" id="exportBtn" aria-label="Enregistrer la carte" title="Enregistrer la carte (Ctrl+S)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 3h12l2 2v16H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>
-        <span class="desktop-label">Enregistrer</span>
       </button>
-      <button class="tool-button" id="pngBtn" title="Exporter la carte en PNG">
+      <button class="tool-button icon-only" id="pngBtn" aria-label="Exporter en PNG" title="Exporter la carte en PNG">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16v14H4z"/><circle cx="9" cy="10" r="2"/><path d="m4 16 4-4 4 4 3-3 5 5"/></svg>
-        <span class="desktop-label">PNG</span>
       </button>
     </div>
 
@@ -781,31 +833,25 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="12" cy="21" r="2"/><path d="m6 7 4 3m4 0 4-3m-6 8v4"/></svg>
         <span>Exploration</span>
       </button>
+      <button type="button" class="tool-button icon-only" id="searchBtn" aria-label="Rechercher dans la carte" aria-expanded="false" aria-controls="searchPanel" title="Rechercher dans la carte (Ctrl+F)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
+      </button>
       <button type="button" class="tool-button" id="autoArrangeBtn" aria-label="Réorganiser la carte" title="Réorganiser : les plus connectées au centre, moins de croisements · Ctrl+Z pour annuler">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 5V3m0 18v-2M5 12H3m18 0h-2M7 7 5 5m14 14-2-2M7 17l-2 2M19 5l-2 2"/><path d="m10 4 2-2 2 2m6 6 2 2-2 2M14 20l-2 2-2-2M4 14l-2-2 2-2"/></svg>
       </button>
       <button class="tool-button" id="fitBtn" title="Cadrer toute la carte (F)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
       </button>
-      <button class="tool-button" id="zoomOutBtn" title="Dézoomer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8 11h6"/></svg>
-      </button>
-      <button type="button" class="tool-button zoom-value" id="zoomValue" title="Revenir à 100 % au centre de la vue" aria-label="Revenir au zoom de 100 %">100 %</button>
-      <button class="tool-button" id="zoomInBtn" title="Zoomer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M11 8v6M8 11h6"/></svg>
-      </button>
+      <div class="zoom-controls" role="group" aria-label="Zoom de la carte">
+        <button type="button" class="tool-button" id="zoomOutBtn" aria-label="Dézoomer" title="Dézoomer">−</button>
+        <label class="zoom-field"><input class="zoom-value" id="zoomValue" type="text" inputmode="decimal" value="100" aria-label="Zoom de la carte en pourcentage" title="Zoom en pourcentage · Entrée pour appliquer · Échap pour annuler" autocomplete="off" spellcheck="false" /><span aria-hidden="true">%</span></label>
+        <button type="button" class="tool-button" id="zoomInBtn" aria-label="Zoomer" title="Zoomer">+</button>
+      </div>
       <button class="tool-button" id="inspectorToggle" title="Afficher les propriétés" aria-controls="inspector" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="9" cy="5" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="11" cy="19" r="2" fill="white"/></svg>
         <span>Propriétés</span>
       </button>
     </div>
-  </header>
-
-  <div class="map-bar">
-    <label class="map-title-field" for="mapTitle"><span>Carte</span><input id="mapTitle" type="text" maxlength="200" aria-label="Titre de la carte" title="Titre enregistré automatiquement · Entrée pour terminer" /></label>
-    <button type="button" class="tool-button" id="searchBtn" aria-expanded="false" aria-controls="searchPanel" title="Rechercher dans la carte (Ctrl+F)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><span>Rechercher</span>
-    </button>
     <section class="search-panel" id="searchPanel" aria-label="Recherche dans la carte" hidden>
       <div class="search-heading"><input id="searchInput" type="search" aria-label="Rechercher un texte, un événement ou une liaison" placeholder="Texte, événement, liaison…" autocomplete="off" /><button type="button" class="panel-button" id="closeSearchBtn" aria-label="Fermer la recherche" title="Fermer (Échap)">×</button></div>
       <p class="search-help">Entrée : ouvrir le résultat · F3 / Maj+F3 : suivant / précédent</p>
@@ -814,20 +860,32 @@
       <button type="button" class="panel-button" id="searchMoreBtn" hidden>Afficher plus de résultats</button>
     </section>
     <span class="sr-only" id="searchAnnouncement" role="status"></span>
-  </div>
+  </header>
 
   <section class="timeline" aria-label="Frise chronologique">
     <div class="timeline-heading">
       <h2>Chronologie <span id="timelineCount"></span></h2>
-      <button type="button" class="panel-button timeline-periods-toggle" id="timelinePeriodsToggle" aria-controls="timelinePeriods" aria-expanded="false" aria-label="Afficher les périodes" title="Afficher les périodes" disabled>
-        <span>Périodes</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>
+      <label class="timeline-periods-toggle">
+        <input type="checkbox" id="timelinePeriodsToggle" aria-controls="timelinePeriods" title="Afficher les périodes" disabled />
+        <span>Périodes</span>
+      </label>
+      <button type="button" class="panel-button" id="timelineFilterBtn" aria-label="Filtrer la chronologie" aria-controls="timelineFilterPanel" aria-expanded="false" aria-haspopup="dialog" title="Choisir les éléments visibles sur la chronologie">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 5h14M5 10h10M8 15h4"/></svg>
       </button>
+      <div class="timeline-filter-panel" id="timelineFilterPanel" role="dialog" aria-label="Affichage de la chronologie" tabindex="-1" hidden>
+        <div class="timeline-filter-actions">
+          <button type="button" class="panel-button" id="timelineSelectAll">Tout sélectionner</button>
+          <button type="button" class="panel-button" id="timelineDeselectAll">Tout désélectionner</button>
+          <p id="timelineFilterStatus" role="status" aria-live="polite"></p>
+        </div>
+        <div id="timelineFilterList"></div>
+      </div>
       <span class="timeline-hint">Ordre chronologique · Espacement régulier · Survolez pour un aperçu, cliquez pour retrouver l’étiquette</span>
       <div class="timeline-actions">
-        <div class="timeline-zoom" role="group" aria-label="Zoom de la chronologie">
-          <button type="button" class="panel-button" id="timelineZoomOut" aria-label="Dézoomer la chronologie" title="Dézoomer la frise">−</button>
-          <button type="button" class="panel-button" id="timelineZoomReset" title="Tout voir · Molette sur la frise pour zoomer" aria-label="Zoom de la chronologie : 100 %. Afficher tous les événements">100 %</button>
-          <button type="button" class="panel-button" id="timelineZoomIn" aria-label="Zoomer la chronologie" title="Zoomer la frise">+</button>
+        <div class="zoom-controls" role="group" aria-label="Zoom de la chronologie">
+          <button type="button" class="tool-button" id="timelineZoomOut" aria-label="Dézoomer la chronologie" title="Dézoomer la frise">−</button>
+          <label class="zoom-field"><input class="zoom-value" id="timelineZoomValue" type="text" inputmode="decimal" value="100" aria-label="Zoom de la chronologie en pourcentage" title="100 % : tout voir · Entrée pour appliquer · Échap pour annuler" autocomplete="off" spellcheck="false" /><span aria-hidden="true">%</span></label>
+          <button type="button" class="tool-button" id="timelineZoomIn" aria-label="Zoomer la chronologie" title="Zoomer la frise">+</button>
         </div>
         <button type="button" class="panel-button" id="addEventBtn">+ Événement</button>
       </div>
@@ -875,13 +933,18 @@
             <label class="field-label" for="nodeEventAt" id="nodeEventAtLabel">Date et heure</label>
             <input id="nodeEventAt" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59" step="60" />
           </div>
-          <label class="period-toggle" for="nodeEventKind"><input id="nodeEventKind" type="checkbox" aria-controls="nodeEventEndField" /> Période</label>
+          <div class="event-display-options">
+            <label class="period-toggle" for="nodeEventKind"><input id="nodeEventKind" type="checkbox" aria-controls="nodeEventEndField" /> Période</label>
+            <button type="button" class="panel-button" id="nodeEventVisible" aria-label="Afficher sur la chronologie" aria-pressed="false">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Afficher
+            </button>
+          </div>
           <div class="field" id="nodeEventEndField" hidden>
             <label class="field-label" for="nodeEventEndAt">Fin</label>
             <input id="nodeEventEndAt" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59" step="60" />
           </div>
           <p class="field-hint period-editor-hint" id="nodeEventHint">Le point apparaît sur la frise.</p>
-          <button type="button" class="panel-button" id="removeEventBtn">Retirer de la frise</button>
+          <button type="button" class="panel-button" id="removeEventBtn" title="Effacer la date de début et la date de fin de cette étiquette">Effacer les dates</button>
         </div>
         <div class="field">
           <label class="field-label" for="nodeText">Texte <span class="field-hint">Ctrl+Entrée : enfant</span></label>
@@ -932,29 +995,81 @@
         <button type="button" class="panel-button danger" id="deleteEdgeBtn">Supprimer cette liaison</button>
       </div>
 
-      <div id="nothingInspector">
-        <div class="inspector-empty">Sélectionnez une étiquette pour modifier son texte, son image, sa couleur et sa largeur.</div>
+      <div id="mapInspector">
+        <div class="field">
+          <label class="field-label" for="mapTitle">Titre de la carte</label>
+          <input id="mapTitle" type="text" maxlength="200" aria-label="Titre de la carte" title="Titre enregistré automatiquement · Entrée pour terminer" />
+        </div>
+        <p class="field-hint">Ce titre sert aussi de nom aux fichiers exportés.</p>
       </div>
-
-      <section class="connections-panel" aria-labelledby="connectionsTitle">
-        <h3 id="connectionsTitle" tabindex="-1">Liaisons</h3>
-        <p class="field-hint" id="connectionsHint"></p>
-        <ul class="connections-list" id="connectionsList"></ul>
-      </section>
+      <div id="nothingInspector" hidden>
+        <div class="inspector-empty">Glissez l’une des étiquettes sélectionnées pour déplacer tout le groupe. Utilisez <kbd>Suppr</kbd> pour les supprimer ensemble.</div>
+      </div>
 
       <div class="shortcuts">
         <div class="shortcuts-title">Raccourcis</div>
-        <div class="shortcut-row"><span>Nouvelle étiquette</span><kbd>N</kbd></div>
-        <div class="shortcut-row"><span>Relier</span><kbd>R</kbd></div>
-        <div class="shortcut-row"><span>Enfant</span><kbd>Ctrl + Entrée</kbd></div>
-        <div class="shortcut-row"><span>Sélection multiple</span><kbd>Maj + clic</kbd></div>
-        <div class="shortcut-row" title="Sélectionner l’étiquette et ses voisines directement reliées, dans les deux sens, puis glisser pour déplacer le groupe."><span>Voisines directes</span><kbd>Ctrl + Alt + clic</kbd></div>
-        <div class="shortcut-row"><span>Zone de sélection</span><kbd>Maj + glisser</kbd></div>
-        <div class="shortcut-row" title="Déplacer la vue depuis n’importe où, même sur une étiquette ou un lien."><span>Déplacer la vue</span><kbd>Molette + glisser</kbd></div>
-        <div class="shortcut-row"><span>Déplacer une branche</span><kbd>Alt + glisser</kbd></div>
-        <div class="shortcut-row"><span>Supprimer</span><kbd>Suppr</kbd></div>
-        <div class="shortcut-row"><span>Enregistrer</span><kbd>Ctrl + S</kbd></div>
-        <div class="shortcut-row"><span>Annuler / rétablir</span><kbd>Ctrl + Z / Y</kbd></div>
+        <p class="shortcut-note">Les touches seules agissent hors des champs de saisie. Sur Mac, ⌘ remplace Ctrl pour les raccourcis clavier.</p>
+        <details class="shortcut-group" open>
+          <summary>Carte</summary>
+          <div class="shortcut-row"><span>Nouvelle étiquette</span><span class="shortcut-keys"><kbd>N</kbd><kbd>Double-clic fond</kbd></span></div>
+          <div class="shortcut-row"><span>Relier</span><kbd>R</kbd></div>
+          <div class="shortcut-row"><span>Ajouter un enfant</span><kbd>Ctrl + Entrée</kbd></div>
+          <div class="shortcut-row"><span>Cadrer toute la carte</span><kbd>F</kbd></div>
+          <div class="shortcut-row"><span>Zoomer / dézoomer</span><span class="shortcut-keys"><kbd>+ / = / −</kbd><kbd>Molette</kbd></span></div>
+          <div class="shortcut-row"><span>Supprimer la sélection</span><span class="shortcut-keys"><kbd>Suppr</kbd><kbd>Retour arrière</kbd></span></div>
+          <div class="shortcut-row"><span>Exporter en JSON</span><kbd>Ctrl + S</kbd></div>
+          <div class="shortcut-row"><span>Annuler</span><kbd>Ctrl + Z</kbd></div>
+          <div class="shortcut-row"><span>Rétablir</span><span class="shortcut-keys"><kbd>Ctrl + Y</kbd><kbd>Ctrl + Maj + Z</kbd></span></div>
+        </details>
+        <details class="shortcut-group">
+          <summary>Sélection et déplacements</summary>
+          <div class="shortcut-row"><span>Toutes les étiquettes visibles</span><kbd>Ctrl + A</kbd></div>
+          <div class="shortcut-row"><span>Sélection multiple</span><kbd>Maj + clic</kbd></div>
+          <div class="shortcut-row"><span>Zone de sélection sur le fond</span><kbd>Maj + glisser</kbd></div>
+          <div class="shortcut-row"><span>Étiquette et voisines directes</span><kbd>Ctrl + Alt + clic</kbd></div>
+          <div class="shortcut-row"><span>Déplacer la sélection</span><kbd>Glisser une étiquette</kbd></div>
+          <div class="shortcut-row"><span>Déplacer une branche entière</span><kbd>Alt + glisser</kbd></div>
+          <div class="shortcut-row"><span>Déplacer la vue</span><span class="shortcut-keys"><kbd>Molette + glisser</kbd><kbd>Glisser le fond</kbd></span></div>
+          <div class="shortcut-row"><span>Sélectionner l’étiquette ciblée au clavier</span><kbd>Entrée / Espace</kbd></div>
+          <div class="shortcut-row"><span>Désélectionner / quitter Relier</span><kbd>Échap</kbd></div>
+        </details>
+        <details class="shortcut-group">
+          <summary>Recherche</summary>
+          <div class="shortcut-row"><span>Ouvrir / fermer la recherche</span><kbd>Ctrl + F</kbd></div>
+          <div class="shortcut-row"><span>Résultat suivant</span><span class="shortcut-keys"><kbd>F3</kbd><kbd>Entrée en recherche</kbd></span></div>
+          <div class="shortcut-row"><span>Résultat précédent</span><span class="shortcut-keys"><kbd>Maj + F3</kbd><kbd>Maj + Entrée</kbd></span></div>
+          <div class="shortcut-row"><span>Fermer / retirer le surlignage</span><kbd>Échap</kbd></div>
+        </details>
+        <details class="shortcut-group">
+          <summary>Chronologie</summary>
+          <p class="shortcut-note">Les touches de zoom agissent quand la frise a le focus, hors saisie du pourcentage.</p>
+          <div class="shortcut-row"><span>Zoomer / dézoomer</span><span class="shortcut-keys"><kbd>+ / = / −</kbd><kbd>Molette sur l’axe</kbd></span></div>
+          <div class="shortcut-row"><span>Afficher toute la frise</span><kbd>0</kbd></div>
+          <div class="shortcut-row"><span>Zoomer sur les périodes</span><kbd>Ctrl + molette</kbd></div>
+          <div class="shortcut-row"><span>Faire défiler les périodes nombreuses</span><kbd>Molette</kbd></div>
+        </details>
+        <details class="shortcut-group">
+          <summary>Texte et saisie</summary>
+          <div class="shortcut-row"><span>Modifier le texte d’une étiquette</span><kbd>Double-clic</kbd></div>
+          <p class="shortcut-note">Sur une sélection de texte dans l’étiquette :</p>
+          <div class="shortcut-row"><span>Gras / italique / souligné</span><kbd>Ctrl + B / I / U</kbd></div>
+          <div class="shortcut-row"><span>Nouvelle ligne dans le texte</span><kbd>Entrée</kbd></div>
+          <div class="shortcut-row"><span>Quitter l’édition du texte</span><kbd>Échap</kbd></div>
+          <div class="shortcut-row"><span>Cocher une case du texte</span><kbd>Espace / Entrée</kbd></div>
+          <div class="shortcut-row"><span>Valider un zoom ou une taille de texte</span><kbd>Entrée</kbd></div>
+          <div class="shortcut-row"><span>Annuler la saisie du zoom</span><kbd>Échap</kbd></div>
+          <div class="shortcut-row"><span>Terminer la saisie du titre de carte</span><kbd>Entrée / Échap</kbd></div>
+        </details>
+        <details class="shortcut-group">
+          <summary>Menus et navigation</summary>
+          <div class="shortcut-row"><span>Parcourir les commandes</span><kbd>Tab / Maj + Tab</kbd></div>
+          <div class="shortcut-row"><span>Activer un bouton / replier une branche</span><kbd>Entrée / Espace</kbd></div>
+          <div class="shortcut-row"><span>Cocher un filtre</span><kbd>Espace</kbd></div>
+          <div class="shortcut-row"><span>Parcourir Mes cartes</span><kbd>↑ / ↓</kbd></div>
+          <div class="shortcut-row"><span>Premier / dernier choix de Mes cartes</span><kbd>Début / Fin</kbd></div>
+          <div class="shortcut-row"><span>Fermer un menu, aperçu ou dialogue</span><kbd>Échap</kbd></div>
+          <div class="shortcut-row"><span>Annuler une réorganisation en cours</span><kbd>Échap</kbd></div>
+        </details>
       </div>
     </aside>
   </main>
@@ -1031,11 +1146,19 @@
 
 <dialog class="modal event-dialog" id="newModal" aria-labelledby="newModalTitle">
     <h2 id="newModalTitle">Créer une nouvelle carte ?</h2>
-    <p>La carte actuelle sera remplacée, ainsi que sa sauvegarde locale si celle-ci est active. Pour la conserver, annulez puis utilisez Enregistrer (Ctrl+S) avant de continuer. L’annulation par Ctrl+Z reste possible uniquement pendant cette session.</p>
+    <p>La carte actuelle sera conservée dans « Mes cartes ». Vous pourrez la rouvrir à tout moment dans ce navigateur.</p>
+    <p id="newMapStatus" role="status" aria-live="polite"></p>
     <div class="modal-actions">
       <button class="panel-button" id="cancelNewBtn">Annuler</button>
-      <button class="panel-button danger" id="confirmNewBtn">Nouvelle carte</button>
+      <button class="panel-button" id="confirmNewBtn">Créer la carte</button>
     </div>
+</dialog>
+<dialog class="modal event-dialog library-dialog" id="libraryDialog" aria-labelledby="libraryTitle" aria-describedby="libraryHelp">
+  <div class="library-heading"><h2 id="libraryTitle">Mes cartes</h2><button type="button" class="panel-button" id="closeLibraryBtn" aria-label="Fermer Mes cartes">Fermer</button></div>
+  <p id="libraryHelp">Vos cartes sont conservées dans ce navigateur. Utilisez Enregistrer pour garder aussi une copie dans un fichier JSON.</p>
+  <p id="libraryStatus" role="status" aria-live="polite"></p>
+  <ul class="library-list" id="libraryList" aria-label="Cartes enregistrées"></ul>
+  <div class="modal-actions"><button type="button" class="panel-button" id="libraryNewBtn">Nouvelle carte</button></div>
 </dialog>
 <dialog class="modal event-dialog" id="layoutDialog" aria-labelledby="layoutTitle">
   <h2 id="layoutTitle">Réorganiser la carte</h2>
@@ -1051,6 +1174,8 @@
   'use strict';
 
   const STORAGE_KEY = 'mindmap-portable-v1';
+  const LIBRARY_KEY = STORAGE_KEY + ':library';
+  const MAP_PREFIX = STORAGE_KEY + ':map:';
   const RECOVERY_PREFIX = STORAGE_KEY + ':recovery:';
   const NODE_COLORS = ['#ffffff', '#eaf0ff', '#e9f8ef', '#fff4d9', '#ffe9e7', '#f3ebff', '#e8f7fa', '#f3f4f6', '#fff0f6', '#ecf8df'];
   // Numerical safety only: the canvas has no fixed world dimensions.
@@ -1091,7 +1216,7 @@
     timelineScroll: document.getElementById('timelineScroll'),
     timelineZoomOut: document.getElementById('timelineZoomOut'),
     timelineZoomIn: document.getElementById('timelineZoomIn'),
-    timelineZoomReset: document.getElementById('timelineZoomReset'),
+    timelineZoomValue: document.getElementById('timelineZoomValue'),
     timelineCount: document.getElementById('timelineCount'),
     timelinePreview: document.getElementById('timelinePreview'),
     eventDialog: document.getElementById('eventDialog'),
@@ -1143,6 +1268,11 @@
   let saveDirty = false;
   let exportedCurrentChanges = false;
   let savedStorageValue = null;
+  // The original save stays at its existing key: no destructive migration.
+  let activeMapId = 'legacy';
+  let libraryIds = ['legacy'];
+  let savedLibraryValue = null;
+  let libraryEnabled = false;
   let unreadableStorageValue = null;
   let localSaveProblem = '';
   let localSaveReady = false;
@@ -1165,6 +1295,10 @@
   let searchIndex = -1;
   let searchLimit = 50;
   let searchReturnFocus = null;
+  let searchHighlightQuery = '';
+  let searchHighlightFrame = null;
+  let zoomInputDirty = false;
+  let timelineZoomInputDirty = false;
 
   function updateMapTitle() {
     document.getElementById('mapTitle').value = state.title || 'Ma carte mentale';
@@ -1189,6 +1323,75 @@
 
   function normalizeSearch(text) {
     return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-FR').replace(/œ/g, 'oe').replace(/\s+/g, ' ').trim();
+  }
+
+  // Keep original UTF-16 offsets: accents, ligatures and collapsed whitespace
+  // must highlight the original text, including matches spanning rich-text runs.
+  function searchMatchOffsets(text, query) {
+    const needle = normalizeSearch(query);
+    if (!needle) return [];
+    const chars = [], starts = [], ends = [];
+    let offset = 0;
+    for (const char of String(text || '')) {
+      const start = offset; offset += char.length;
+      const normalized = char.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[œŒ]/g, 'oe');
+      if (!normalized && ends.length) ends[ends.length - 1] = offset;
+      for (let i = 0; i < normalized.length; i++) {
+        const unit = /\s/.test(normalized[i]) ? ' ' : normalized[i];
+        if (unit === ' ' && chars.at(-1) === ' ') { ends[ends.length - 1] = offset; continue; }
+        chars.push(unit); starts.push(start); ends.push(offset);
+      }
+    }
+    const haystack = chars.join('').toLocaleLowerCase('fr-FR');
+    const matches = [];
+    for (let index = haystack.indexOf(needle); index !== -1; index = haystack.indexOf(needle, index + needle.length)) {
+      const start = starts[index], end = ends[index + needle.length - 1];
+      if (matches.length && start < matches.at(-1).end) matches.at(-1).end = end;
+      else matches.push({ start, end });
+    }
+    return matches;
+  }
+
+  function searchTextRanges(target, query) {
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let text = '', node;
+    while ((node = walker.nextNode())) {
+      nodes.push({ node, start: text.length, end: text.length + node.textContent.length });
+      text += node.textContent;
+    }
+    return searchMatchOffsets(text, query).map(match => {
+      const first = nodes.find(item => item.end > match.start);
+      const last = nodes.find(item => item.end >= match.end);
+      const range = document.createRange();
+      range.setStart(first.node, match.start - first.start);
+      range.setEnd(last.node, match.end - last.start);
+      return range;
+    });
+  }
+
+  function refreshSearchHighlights() {
+    if (searchHighlightFrame !== null) cancelAnimationFrame(searchHighlightFrame);
+    searchHighlightFrame = null;
+    if (!CSS.highlights || typeof Highlight === 'undefined') return;
+    CSS.highlights.delete('mindmap-search');
+    if (!searchHighlightQuery) return;
+    // A paint-only overlay keeps caret positions, rich text and exports intact.
+    const highlight = new Highlight();
+    for (const target of document.querySelectorAll('.node-content:not(.empty), .node-event-title, .edge-label-text, .search-result-label')) {
+      for (const range of searchTextRanges(target, searchHighlightQuery)) highlight.add(range);
+    }
+    CSS.highlights.set('mindmap-search', highlight);
+  }
+
+  function queueSearchHighlights() {
+    if (!searchHighlightQuery || searchHighlightFrame !== null) return;
+    searchHighlightFrame = requestAnimationFrame(refreshSearchHighlights);
+  }
+
+  function clearSearchHighlights() {
+    searchHighlightQuery = '';
+    refreshSearchHighlights();
   }
 
   function findSearchResults(query, map = state) {
@@ -1227,7 +1430,7 @@
       button.setAttribute('aria-current', String(index === searchIndex));
       const kind = document.createElement('span'); kind.className = 'search-result-kind';
       kind.textContent = result.type === 'node' ? 'Étiquette' : 'Liaison';
-      const label = document.createElement('span'); label.textContent = searchLabel(result);
+      const label = document.createElement('span'); label.className = 'search-result-label'; label.textContent = searchLabel(result);
       button.append(kind, label);
       button.addEventListener('click', () => focusSearchResult(result));
       item.appendChild(button); fragment.appendChild(item);
@@ -1236,6 +1439,8 @@
     document.getElementById('searchStatus').textContent = !normalizeSearch(query) ? 'Recherchez dans toute la carte, y compris les branches repliées.'
       : !searchResults.length ? 'Aucun résultat.' : `${searchResults.length} résultat${searchResults.length > 1 ? 's' : ''}${searchResults.length > searchLimit ? ` · ${searchLimit} affichés` : ''}`;
     document.getElementById('searchMoreBtn').hidden = searchResults.length <= searchLimit;
+    searchHighlightQuery = normalizeSearch(query);
+    refreshSearchHighlights();
   }
 
   function queueSearchRefresh() {
@@ -1244,6 +1449,8 @@
   }
 
   function openSearch() {
+    closeTimelineFilters(false);
+    closeLibraryMenu(false);
     hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
     const panel = document.getElementById('searchPanel');
     if (panel.hidden) searchReturnFocus = document.activeElement;
@@ -1252,10 +1459,11 @@
     const input = document.getElementById('searchInput'); input.focus(); input.select();
   }
 
-  function closeSearch(restoreFocus = true) {
+  function closeSearch(restoreFocus = true, clearHighlights = true) {
     clearTimeout(searchTimer); searchTimer = null;
     document.getElementById('searchPanel').hidden = true;
     document.getElementById('searchBtn').setAttribute('aria-expanded', 'false');
+    if (clearHighlights) clearSearchHighlights();
     if (restoreFocus) (searchReturnFocus?.isConnected ? searchReturnFocus : document.getElementById('searchBtn')).focus();
   }
 
@@ -1283,7 +1491,7 @@
     if (!nodes.length) return;
     stopConnectMode(); explorationMode = false; explorationNodeId = null;
     revealSearchAncestors(nodes.map(node => node.id));
-    closeSearch(false);
+    closeSearch(false, false);
     if (window.matchMedia('(max-width: 599px)').matches) {
       el.inspector.classList.remove('mobile-open'); el.inspectorToggle.classList.remove('active');
       el.inspectorToggle.setAttribute('aria-expanded', 'false'); el.inspectorToggle.title = 'Afficher les propriétés';
@@ -1452,6 +1660,7 @@
       eventAt: normalizeEventAt(n.eventAt),
       eventKind: n.eventKind === 'period' ? 'period' : 'instant',
       eventEndAt: normalizeEventAt(n.eventEndAt),
+      timelineHidden: n.timelineHidden === true,
       richText: sanitizeRichText(n.richText, typeof n.text === 'string' ? n.text : ''),
       image: typeof n.image === 'string' && n.image.startsWith('data:image/') ? n.image : '',
       color: NODE_COLORS.includes(n.color) ? n.color : '#ffffff',
@@ -1486,17 +1695,32 @@
 
   function loadLocal() {
     try {
-      savedStorageValue = localStorage.getItem(STORAGE_KEY);
-      if (savedStorageValue !== null) {
-        const data = JSON.parse(savedStorageValue);
-        // A failed local load must never turn into a new, empty autosave.
-        if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) throw new Error('Sauvegarde non valide.');
-        state = sanitizeImported(data);
+      savedLibraryValue = localStorage.getItem(LIBRARY_KEY);
+      if (savedLibraryValue !== null) {
+        try {
+          const library = JSON.parse(savedLibraryValue);
+          if (!library || library.version !== 1 || !Array.isArray(library.ids) || !library.ids.length
+            || library.ids.some(id => typeof id !== 'string' || (id !== 'legacy' && !/^map_[a-z0-9]+$/.test(id)))
+            || new Set(library.ids).size !== library.ids.length || !library.ids.includes(library.activeId)) throw new Error('Bibliothèque non valide.');
+          libraryIds = library.ids;
+          activeMapId = library.activeId;
+          libraryEnabled = true;
+        } catch (_) {
+          // A damaged index must never be replaced by an empty library.
+          unreadableStorageValue = savedLibraryValue;
+          localSaveProblem = 'library';
+        }
       }
+      savedStorageValue = localStorage.getItem(mapStorageKey(activeMapId));
+      if (savedStorageValue !== null) {
+        state = readSavedMap(savedStorageValue);
+      } else if (libraryEnabled) localSaveProblem = 'missing';
     } catch (error) {
       console.warn('Impossible de charger la sauvegarde locale.', error);
-      unreadableStorageValue = savedStorageValue;
-      localSaveProblem = savedStorageValue === null ? 'unavailable' : 'load';
+      if (localSaveProblem !== 'library') {
+        unreadableStorageValue = savedStorageValue;
+        localSaveProblem = savedStorageValue === null ? 'unavailable' : 'load';
+      }
     }
     refreshRecoveryCopies();
     updateLocalSaveStatus();
@@ -1504,6 +1728,8 @@
 
   function updateLocalSaveStatus() {
     const messages = {
+      library: 'La bibliothèque est illisible. Les données existantes restent intactes. Téléchargez l’original lorsqu’il est disponible, puis rechargez après récupération.',
+      missing: 'Cette carte est introuvable dans le stockage local. Les autres cartes restent disponibles dans Mes cartes. Exportez toute modification avant de changer de carte.',
       load: 'La sauvegarde locale est illisible et reste intacte. Téléchargez l’original pour le récupérer. Vous pouvez aussi enregistrer la carte affichée à sa place, après conservation automatique de l’original.',
       conflict: 'La sauvegarde locale a changé dans un autre onglet. L’enregistrement est suspendu pour ne pas la remplacer. Exportez vos changements avant de recharger.',
       locked: 'Un autre onglet utilise la sauvegarde locale. Cette carte reste utilisable, mais ses changements doivent être exportés. Fermez l’autre onglet puis rechargez pour activer la sauvegarde.',
@@ -1563,7 +1789,8 @@
 
   function checkLocalSaveConflict() {
     try {
-      if (localStorage.getItem(STORAGE_KEY) !== savedStorageValue && localSaveProblem !== 'locked') blockLocalSave('conflict');
+      if ((localStorage.getItem(mapStorageKey(activeMapId)) !== savedStorageValue
+        || localStorage.getItem(LIBRARY_KEY) !== savedLibraryValue) && localSaveProblem !== 'locked') blockLocalSave('conflict');
     } catch (_) {
       blockLocalSave('unavailable');
     }
@@ -1638,8 +1865,11 @@
     try {
       const updatedAt = new Date().toISOString();
       const raw = JSON.stringify({ ...state, updatedAt });
-      localStorage.setItem(STORAGE_KEY, raw);
+      localStorage.setItem(mapStorageKey(activeMapId), raw);
       savedStorageValue = raw;
+      // Commit the record before the index. A quota error can leave an orphan
+      // record, but can never publish a missing card or erase the previous one.
+      if (libraryEnabled) saveLibraryIndex(activeMapId);
       state.updatedAt = updatedAt;
       saveDirty = false;
       localSaveProblem = '';
@@ -1657,6 +1887,241 @@
       event.preventDefault();
       event.returnValue = '';
     }
+  }
+
+  function mapStorageKey(id) {
+    return id === 'legacy' ? STORAGE_KEY : MAP_PREFIX + id;
+  }
+
+  function readSavedMap(raw) {
+    if (raw === null) throw new Error('Carte introuvable.');
+    const data = JSON.parse(raw);
+    const map = sanitizeImported(data);
+    if (typeof data.updatedAt === 'string' && Number.isFinite(Date.parse(data.updatedAt))) map.updatedAt = data.updatedAt;
+    return map;
+  }
+
+  function saveLibraryIndex(id) {
+    const raw = JSON.stringify({ version: 1, activeId: id, ids: libraryIds });
+    if (raw !== savedLibraryValue) {
+      localStorage.setItem(LIBRARY_KEY, raw);
+      savedLibraryValue = raw;
+    }
+  }
+
+  function reportLibraryProblem(message) {
+    document.getElementById('libraryMenuStatus').textContent = message;
+    document.getElementById('libraryStatus').textContent = message;
+    document.getElementById('newMapStatus').textContent = message;
+    showToast(message);
+  }
+
+  function saveBeforeMapChange() {
+    finishTitleEdit();
+    checkLocalSaveConflict();
+    // Even the first empty card must have a recoverable record before leaving.
+    if (savedStorageValue === null && !saveDirty) scheduleSave();
+    saveLocal();
+    if (!ownsStorageLock || localSaveProblem || saveDirty) {
+      reportLibraryProblem('Changement de carte impossible : la sauvegarde locale doit être disponible. La carte actuelle est conservée ; vous pouvez l’exporter avec Enregistrer.');
+      return false;
+    }
+    return true;
+  }
+
+  function activateLibraryMap(id, map, raw) {
+    closeTimelineFilters(false);
+    cancelAutoArrange();
+    clearTimeout(saveTimer); saveTimer = null;
+    clearTimeout(titleHistoryTimer); titleHistoryTimer = null;
+    clearTimeout(textHistoryTimer); textHistoryTimer = null;
+    clearTimeout(eventHistoryTimer); eventHistoryTimer = null;
+    clearTimeout(searchTimer); searchTimer = null;
+    hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true; textSelection = null;
+    activeMapId = id;
+    state = map;
+    savedStorageValue = raw;
+    saveDirty = false;
+    exportedCurrentChanges = false;
+    history = []; future = [];
+    searchResults = []; searchIndex = -1; searchLimit = 50;
+    clearSearchHighlights();
+    explorationMode = false; explorationNodeId = null;
+    interaction = null;
+    selected = null; selectedNodeIds.clear();
+    stopConnectMode();
+    mapRevision++;
+    el.timelineScroll.scrollTop = 0;
+    renderAll(); updateLocalSaveStatus();
+    document.getElementById('libraryDialog').close();
+    closeLibraryMenu(false);
+    refreshRecoveryCopies();
+    updateLocalSaveStatus();
+  }
+
+  function createLibraryMap(map) {
+    if (!saveBeforeMapChange()) return false;
+    // Publish the old card first, so an imported card too large to save cannot
+    // make any previous card disappear from the library on the next reload.
+    try { saveLibraryIndex(activeMapId); }
+    catch (_) { saveDirty = true; blockLocalSave('write'); reportLibraryProblem('Impossible d’enregistrer la bibliothèque. La carte actuelle est conservée.'); return false; }
+    libraryEnabled = true;
+    let id;
+    do { id = uid('map'); } while (libraryIds.includes(id));
+    libraryIds = [...libraryIds, id];
+    activateLibraryMap(id, copyHistoryState(map), null);
+    scheduleSave(); saveLocal();
+    if (saveDirty) showToast('Carte ouverte, mais non sauvegardée. Exportez-la avec Enregistrer.');
+    return true;
+  }
+
+  function openLibraryMap(id, rename = false) {
+    if (!libraryIds.includes(id)) return false;
+    if (id !== activeMapId) {
+      // A damaged active record must not trap the user away from healthy cards.
+      // Its bytes stay untouched; edits to the temporary map must be exported.
+      const leavingUnavailable = libraryEnabled && ['load', 'missing'].includes(localSaveProblem);
+      if (leavingUnavailable) {
+        checkLocalSaveConflict();
+        if (!ownsStorageLock || !['load', 'missing'].includes(localSaveProblem) || (saveDirty && !exportedCurrentChanges)) {
+          reportLibraryProblem('Exportez les modifications de cette carte avant d’en ouvrir une autre. Les données d’origine restent intactes.');
+          return false;
+        }
+      } else if (!saveBeforeMapChange()) return false;
+      let raw, map;
+      try { raw = localStorage.getItem(mapStorageKey(id)); map = readSavedMap(raw); }
+      catch (_) { reportLibraryProblem('Cette carte est illisible ou introuvable. La carte actuelle est conservée.'); return false; }
+      try { saveLibraryIndex(id); }
+      catch (_) {
+        if (!leavingUnavailable) { saveDirty = true; blockLocalSave('write'); }
+        reportLibraryProblem('Impossible de changer de carte : la bibliothèque n’a pas pu être enregistrée.'); return false;
+      }
+      if (leavingUnavailable) localSaveProblem = '';
+      activateLibraryMap(id, map, raw);
+    } else document.getElementById('libraryDialog').close();
+    closeLibraryMenu(false);
+    if (rename) focusMapTitle();
+    return true;
+  }
+
+  function duplicateLibraryMap(id = activeMapId) {
+    if (!libraryIds.includes(id)) return false;
+    let map;
+    try { map = id === activeMapId ? snapshot() : readSavedMap(localStorage.getItem(mapStorageKey(id))); }
+    catch (_) { reportLibraryProblem('Impossible de dupliquer cette carte : ses données sont illisibles.'); return false; }
+    map.title = (map.title || 'Ma carte mentale').slice(0, 192) + ' — copie';
+    if (!createLibraryMap(map)) return false;
+    if (!saveDirty) showToast('Copie créée. La carte d’origine est conservée.');
+    return true;
+  }
+
+  function libraryEntries() {
+    return libraryIds.map(id => {
+      try {
+        const map = id === activeMapId ? state : JSON.parse(localStorage.getItem(mapStorageKey(id)));
+        if (!map || !Array.isArray(map.nodes) || !Array.isArray(map.edges)) throw new Error();
+        return { id, title: typeof map.title === 'string' ? map.title : 'Ma carte mentale', updatedAt: map.updatedAt };
+      } catch (_) { return { id, title: 'Carte indisponible', unavailable: true }; }
+    }).sort((a, b) => (b.id === activeMapId) - (a.id === activeMapId) || (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0));
+  }
+
+  function renderLibrary() {
+    const list = document.getElementById('libraryList'); list.replaceChildren();
+    const entries = libraryEntries();
+    for (const entry of entries) {
+      const item = document.createElement('li'); item.className = 'library-item';
+      if (entry.id === activeMapId) item.setAttribute('aria-current', 'true');
+      const title = document.createElement('strong'); title.textContent = entry.title;
+      const info = document.createElement('small');
+      const date = Number.isFinite(Date.parse(entry.updatedAt)) ? new Date(entry.updatedAt).toLocaleString('fr-FR') : '';
+      info.textContent = entry.unavailable ? 'Les données sont conservées ; cette carte ne peut pas être ouverte.'
+        : (entry.id === activeMapId ? 'Carte actuelle · ' : '') + (date ? 'Modifiée le ' + date : 'Pas encore enregistrée');
+      const actions = document.createElement('div'); actions.className = 'library-item-actions';
+      const addAction = (label, action) => {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'panel-button';
+        button.textContent = label; button.setAttribute('aria-label', label + ' : ' + entry.title);
+        button.disabled = Boolean(entry.unavailable); button.addEventListener('click', action); actions.appendChild(button);
+      };
+      addAction(entry.id === activeMapId ? 'Reprendre' : 'Ouvrir', () => openLibraryMap(entry.id));
+      addAction('Renommer', () => openLibraryMap(entry.id, true));
+      addAction('Dupliquer', () => duplicateLibraryMap(entry.id));
+      item.append(title, info, actions); list.appendChild(item);
+    }
+    document.getElementById('libraryStatus').textContent = `${libraryIds.length} carte${libraryIds.length > 1 ? 's' : ''}`
+      + (localSaveProblem ? ' · Sauvegarde locale suspendue. Consultez le bandeau de sauvegarde avant de changer de carte.' : '');
+  }
+
+  function openLibrary() {
+    closeTimelineFilters(false);
+    closeLibraryMenu(false);
+    finishTitleEdit(); saveLocal();
+    hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    closeSearch(false);
+    renderLibrary();
+    document.getElementById('libraryDialog').showModal();
+    document.getElementById('closeLibraryBtn').focus();
+  }
+
+  function renderLibraryMenu() {
+    const list = document.getElementById('libraryMenuList'); list.replaceChildren();
+    for (const entry of libraryEntries()) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'library-menu-item'; button.tabIndex = -1;
+      button.setAttribute('role', 'menuitemradio'); button.setAttribute('aria-checked', String(entry.id === activeMapId));
+      button.title = entry.title; button.disabled = Boolean(entry.unavailable);
+      const label = document.createElement('span'); label.textContent = entry.title; button.appendChild(label);
+      button.addEventListener('click', () => { if (openLibraryMap(entry.id)) document.getElementById('libraryBtn').focus(); });
+      list.appendChild(button);
+    }
+    document.getElementById('libraryMenuCount').textContent = `${libraryIds.length} carte${libraryIds.length > 1 ? 's' : ''}`;
+    document.getElementById('libraryMenuStatus').textContent = '';
+  }
+
+  function libraryMenuItems() {
+    return [...document.getElementById('libraryMenuList').children, document.getElementById('manageLibraryBtn')].filter(button => !button.disabled);
+  }
+
+  function openLibraryMenu() {
+    closeTimelineFilters(false);
+    finishTitleEdit(); saveLocal(); closeSearch(false);
+    hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    renderLibraryMenu();
+    document.getElementById('libraryMenu').hidden = false;
+    document.getElementById('libraryBtn').setAttribute('aria-expanded', 'true');
+    const items = libraryMenuItems();
+    (items.find(button => button.getAttribute('aria-checked') === 'true') || items[0])?.focus();
+  }
+
+  function closeLibraryMenu(restoreFocus = true) {
+    const menu = document.getElementById('libraryMenu');
+    const wasOpen = !menu.hidden;
+    menu.hidden = true;
+    document.getElementById('libraryBtn').setAttribute('aria-expanded', 'false');
+    if (wasOpen && restoreFocus) document.getElementById('libraryBtn').focus();
+  }
+
+  function onLibraryMenuKeyDown(event) {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeLibraryMenu(); return; }
+    if (event.key === 'Tab') {
+      // Return to the trigger before the native Tab action chooses its neighbour.
+      closeLibraryMenu(); return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault(); event.stopPropagation();
+    const items = libraryMenuItems();
+    const current = items.indexOf(document.activeElement);
+    const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (current + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[index]?.focus();
+  }
+
+  function focusMapTitle() {
+    clearSelection();
+    el.inspector.classList.add('mobile-open');
+    el.inspectorToggle.setAttribute('aria-expanded', 'true');
+    el.inspectorToggle.title = 'Masquer les propriétés';
+    el.inspectorToggle.classList.add('active');
+    const input = document.getElementById('mapTitle'); input.focus(); input.select();
   }
 
   function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -2020,9 +2485,100 @@
     return `${date(node.eventAt)}${sameYear ? '' : ' ' + node.eventAt.slice(0, 4)} → ${date(node.eventEndAt)} ${node.eventEndAt.slice(0, 4)}`;
   }
 
-  function timelineNodes() {
+  function timelineEntries() {
     return state.nodes.filter(node => node.eventTitle?.trim() && normalizeEventAt(node.eventAt) && (!isPeriod(node) || validPeriod(node)))
       .slice().sort((a, b) => a.eventAt.localeCompare(b.eventAt) || a.eventTitle.localeCompare(b.eventTitle, 'fr'));
+  }
+
+  function isTimelineVisible(node) {
+    return node.timelineHidden !== true && (!isPeriod(node) || state.timelinePeriodsExpanded === true);
+  }
+
+  function timelineNodes() { return timelineEntries().filter(isTimelineVisible); }
+
+  function setTimelineVisibility(ids, visible) {
+    const chosen = new Set(ids), entries = timelineEntries();
+    const visibility = entries.map(node => chosen.has(node.id) ? visible : isTimelineVisible(node));
+    if (entries.every((node, index) => isTimelineVisible(node) === visibility[index])) return;
+    pushHistory();
+    // Materialize the old global period setting before changing a single item.
+    // Selecting one formerly collapsed period must reveal only that period.
+    entries.forEach((node, index) => { node.timelineHidden = !visibility[index]; });
+    state.timelinePeriodsExpanded = entries.some((node, index) => isPeriod(node) && visibility[index]);
+    el.timelineScroll.scrollTop = 0;
+    renderTimeline(); updateNodeTimelineVisibility(); scheduleSave();
+  }
+
+  function updateNodeTimelineVisibility() {
+    const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
+    const available = Boolean(node?.eventTitle?.trim() && normalizeEventAt(node.eventAt) && (!isPeriod(node) || validPeriod(node)));
+    const visible = available && isTimelineVisible(node);
+    const button = document.getElementById('nodeEventVisible');
+    button.disabled = !available;
+    button.setAttribute('aria-pressed', String(visible));
+    button.title = !available ? 'Renseignez le titre et les dates pour afficher cet élément.'
+      : visible ? 'Masquer sur la chronologie en conservant les dates' : 'Afficher sur la chronologie';
+    if (node) document.getElementById('nodeEventHint').textContent = !available ? 'Renseignez le titre et les dates pour afficher cet élément.'
+      : !visible ? 'Masqué sur la frise ; dates conservées.'
+      : isPeriod(node) ? 'Une barre discrète apparaît sous la frise.' : 'Un point apparaît sur la frise.';
+  }
+
+  function updateTimelineFilterControls(entries = timelineEntries()) {
+    const periods = entries.filter(isPeriod), selectedPeriods = periods.filter(isTimelineVisible);
+    const toggle = document.getElementById('timelinePeriodsToggle');
+    toggle.disabled = periods.length === 0;
+    toggle.checked = periods.length > 0 && selectedPeriods.length === periods.length;
+    toggle.indeterminate = selectedPeriods.length > 0 && selectedPeriods.length < periods.length;
+    toggle.title = !periods.length ? 'Aucune période à afficher' : toggle.checked ? 'Masquer toutes les périodes' : 'Afficher toutes les périodes';
+    const visible = entries.filter(isTimelineVisible).length;
+    document.getElementById('timelineFilterBtn').classList.toggle('active', visible < entries.length);
+    document.getElementById('timelineFilterStatus').textContent = `${visible} sur ${entries.length} affiché${visible > 1 ? 's' : ''}`;
+    document.getElementById('timelineSelectAll').disabled = visible === entries.length;
+    document.getElementById('timelineDeselectAll').disabled = visible === 0;
+  }
+
+  function renderTimelineFilters() {
+    const entries = timelineEntries();
+    updateTimelineFilterControls(entries);
+    const focusedId = document.activeElement?.dataset.timelineFilterId;
+    const fragment = document.createDocumentFragment();
+    if (!entries.length) {
+      const empty = document.createElement('p'); empty.className = 'timeline-filter-empty';
+      empty.textContent = 'Aucun événement ni période à afficher.'; fragment.appendChild(empty);
+    }
+    for (const [period, title] of [[false, 'Événements'], [true, 'Périodes']]) {
+      const nodes = entries.filter(node => isPeriod(node) === period);
+      if (!nodes.length) continue;
+      const group = document.createElement('fieldset'); group.className = 'timeline-filter-group';
+      const legend = document.createElement('legend'); legend.textContent = `${title} (${nodes.length})`; group.appendChild(legend);
+      for (const node of nodes) {
+        const label = document.createElement('label'); label.className = 'timeline-filter-item';
+        label.title = `${node.eventTitle} · ${eventDateLabel(node, true)}`;
+        const input = document.createElement('input'); input.type = 'checkbox'; input.checked = isTimelineVisible(node);
+        input.dataset.timelineFilterId = node.id; input.setAttribute('aria-label', label.title);
+        input.addEventListener('change', () => setTimelineVisibility([node.id], input.checked));
+        const text = document.createElement('span'); text.textContent = node.eventTitle;
+        label.append(input, text); group.appendChild(label);
+      }
+      fragment.appendChild(group);
+    }
+    document.getElementById('timelineFilterList').replaceChildren(fragment);
+    if (focusedId) document.querySelector(`[data-timeline-filter-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
+  }
+
+  function openTimelineFilters() {
+    closeSearch(false); closeLibraryMenu(false); hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    renderTimelineFilters();
+    document.getElementById('timelineFilterPanel').hidden = false;
+    document.getElementById('timelineFilterBtn').setAttribute('aria-expanded', 'true');
+    (document.querySelector('[data-timeline-filter-id]') || document.getElementById('timelineFilterPanel')).focus();
+  }
+
+  function closeTimelineFilters(restoreFocus = true) {
+    const panel = document.getElementById('timelineFilterPanel'), wasOpen = !panel.hidden;
+    panel.hidden = true;
+    document.getElementById('timelineFilterBtn').setAttribute('aria-expanded', 'false');
+    if (wasOpen && restoreFocus) document.getElementById('timelineFilterBtn').focus();
   }
 
   function applyTimelineZoom(anchorClientX) {
@@ -2037,8 +2593,7 @@
     timelineItemWidth = Math.floor(scroll.clientWidth * zoom * 64) / 64;
     document.getElementById('timelineContent').style.width = timelineItemWidth + 'px';
     el.timelineTrack.style.setProperty('--timeline-zoom', '1');
-    el.timelineZoomReset.textContent = `${Math.round(zoom * 100)} %`;
-    el.timelineZoomReset.setAttribute('aria-label', `Zoom de la chronologie : ${Math.round(zoom * 100)} %. Afficher toute la frise`);
+    updateTimelineZoomInput();
     el.timelineZoomOut.disabled = zoom <= 1;
     el.timelineZoomIn.disabled = zoom >= maximum;
     scroll.classList.remove('unit-view');
@@ -2083,13 +2638,8 @@
     const periods = nodes.filter(isPeriod);
     const periodTrack = document.getElementById('timelinePeriods');
     const hint = document.getElementById('timelinePeriodsHint');
-    const toggle = document.getElementById('timelinePeriodsToggle');
     const expanded = periods.length > 0 && state.timelinePeriodsExpanded;
     periodTrack.hidden = !expanded;
-    toggle.disabled = periods.length === 0;
-    toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.title = !periods.length ? 'Aucune période à afficher' : expanded ? 'Masquer les périodes' : 'Afficher toutes les périodes';
-    toggle.setAttribute('aria-label', toggle.title);
     if (!expanded) {
       periodTrack.style.height = '0px';
       hint.hidden = true;
@@ -2142,12 +2692,15 @@
   function renderTimeline() {
     hideTimelinePreview();
     const focusedId = document.activeElement?.closest('.timeline-event, .timeline-period')?.dataset.nodeId;
+    const entries = timelineEntries();
+    updateTimelineFilterControls(entries);
+    if (!document.getElementById('timelineFilterPanel').hidden) renderTimelineFilters();
     const nodes = timelineNodes(), instants = nodes.filter(node => !isPeriod(node)), periods = nodes.filter(isPeriod);
-    el.timelineCount.textContent = nodes.length ? `${instants.length} événement${instants.length > 1 ? 's' : ''}${periods.length ? ` · ${periods.length} période${periods.length > 1 ? 's' : ''}` : ''}` : '';
+    el.timelineCount.textContent = nodes.length < entries.length ? `${nodes.length}/${entries.length} affichés` : nodes.length ? `${instants.length} événement${instants.length > 1 ? 's' : ''}${periods.length ? ` · ${periods.length} période${periods.length > 1 ? 's' : ''}` : ''}` : '';
     const fragment = document.createDocumentFragment();
     if (!nodes.length) {
       const empty = document.createElement('li'); empty.className = 'timeline-empty';
-      empty.textContent = 'Ajoutez une date ou une période dans les propriétés d’une étiquette.';
+      empty.textContent = entries.length ? 'Aucun élément affiché. Choisissez les éléments avec l’icône de filtre.' : 'Ajoutez une date ou une période dans les propriétés d’une étiquette.';
       fragment.appendChild(empty);
     }
     for (const node of instants) {
@@ -2324,10 +2877,7 @@
     const gridSize = 24 * state.view.scale * 2 ** gridLevel;
     el.grid.style.backgroundSize = `${gridSize}px ${gridSize}px`;
     el.grid.style.backgroundPosition = `${state.view.x % gridSize}px ${state.view.y % gridSize}px`;
-    const percent = state.view.scale * 100;
-    el.zoomValue.textContent = (percent < .01
-      ? percent.toExponential(1).replace('.', ',')
-      : percent.toLocaleString('fr-FR', { maximumFractionDigits: percent < 1 ? 3 : percent < 10 ? 2 : 0 })) + ' %';
+    updateZoomInput();
     el.zoomOutBtn.disabled = state.view.scale <= MIN_ZOOM;
     el.zoomInBtn.disabled = state.view.scale >= MAX_ZOOM;
     const nodesById = new Map(state.nodes.map(node => [node.id, node]));
@@ -2379,6 +2929,7 @@
         const heading = document.createElement('div');
         heading.className = 'node-event-heading';
         const title = document.createElement('strong');
+        if (node.eventTitle) title.className = 'node-event-title';
         title.textContent = node.eventTitle || 'Événement sans titre';
         heading.appendChild(title);
         const date = document.createElement('time');
@@ -2953,7 +3504,8 @@
     const edgeSelected = selectionCount === 0 && selected?.type === 'edge';
     el.nodeInspector.hidden = !node;
     el.edgeInspector.hidden = !edgeSelected;
-    el.nothingInspector.hidden = Boolean(node || edgeSelected);
+    el.nothingInspector.hidden = selectionCount <= 1;
+    document.getElementById('mapInspector').hidden = Boolean(node || edgeSelected || selectionCount);
 
     if (node) {
       el.inspectorTitle.textContent = 'Étiquette';
@@ -2969,7 +3521,7 @@
       const endInput = document.getElementById('nodeEventEndAt');
       if (document.activeElement !== endInput) { endInput.value = node.eventEndAt || ''; endInput.setCustomValidity(''); }
       endInput.min = node.eventAt || '0001-01-01T00:00';
-      document.getElementById('nodeEventHint').textContent = isPeriod(node) ? 'Une barre discrète apparaît sous la frise.' : 'Un point apparaît sur la frise.';
+      updateNodeTimelineVisibility();
       el.removeEventBtn.disabled = !node.eventAt;
       renderImagePreview(node);
       renderColors(node.color);
@@ -2985,65 +3537,16 @@
       el.inspectorSubtitle.textContent = hiddenCount
         ? `Sélection multiple active, dont ${hiddenCount} étiquette${hiddenCount > 1 ? 's' : ''} masquée${hiddenCount > 1 ? 's' : ''}.`
         : 'Sélection multiple active.';
-      el.nothingInspector.innerHTML = '<div class="inspector-empty">Glissez l’une des étiquettes sélectionnées pour déplacer tout le groupe. Utilisez <kbd>Suppr</kbd> pour les supprimer ensemble.</div>';
     } else {
-      el.inspectorTitle.textContent = 'Propriétés';
-      el.inspectorSubtitle.textContent = 'Sélectionnez une étiquette pour la modifier.';
-      el.nothingInspector.innerHTML = '<div class="inspector-empty">Sélectionnez une étiquette pour modifier son texte, son image, sa couleur et sa largeur.</div>';
+      el.inspectorTitle.textContent = 'Carte';
+      el.inspectorSubtitle.textContent = 'Propriétés de la carte actuelle.';
     }
-    renderConnectionsList();
-  }
-
-  function renderConnectionsList() {
-    const list = document.getElementById('connectionsList');
-    const focusedId = list.contains(document.activeElement) ? document.activeElement?.dataset.edgeId : null;
-    const nodes = new Map(state.nodes.map(node => [node.id, node]));
-    const edges = state.edges.filter(edge => nodes.has(edge.source) && nodes.has(edge.target)
-      && (!selectedNodeIds.size || selectedNodeIds.has(edge.source) || selectedNodeIds.has(edge.target)));
-    const names = new Map();
-    const name = id => {
-      if (names.has(id)) return names.get(id);
-      const node = nodes.get(id);
-      const text = node.eventTitle?.trim() || node.text.trim() || 'Étiquette vide';
-      const chars = [];
-      for (const char of text) { chars.push(char); if (chars.length > 60) break; }
-      const label = chars.length > 60 ? chars.slice(0, 59).join('') + '…' : text;
-      names.set(id, label); return label;
-    };
-    document.getElementById('connectionsTitle').textContent = `Liaisons (${edges.length})`;
-    document.getElementById('connectionsHint').textContent = !edges.length ? 'Aucune liaison pour cette sélection.'
-      : selectedNodeIds.size ? 'Liaisons des étiquettes sélectionnées. Choisissez-en une pour la modifier.'
-      : 'Toutes les liaisons, y compris celles des branches repliées. Choisissez-en une pour la modifier.';
-    const fragment = document.createDocumentFragment();
-    for (const edge of edges) {
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = 'panel-button'; button.dataset.edgeId = edge.id;
-      button.textContent = `${name(edge.source)} → ${name(edge.target)}${edge.label?.trim() ? ' — ' + edge.label.trim() : ''}`;
-      button.setAttribute('aria-label', `Modifier la liaison de ${name(edge.source)} vers ${name(edge.target)}${edge.label?.trim() ? ', nom : ' + edge.label.trim() : ', sans nom'}`);
-      button.setAttribute('aria-pressed', String(selected?.type === 'edge' && selected.id === edge.id));
-      button.addEventListener('click', () => {
-        stopConnectMode(); selectItem('edge', edge.id);
-        el.edgeLabel.focus(); el.edgeLabel.select();
-      });
-      button.addEventListener('keydown', event => {
-        if (event.key !== 'Delete' && event.key !== 'Backspace') return;
-        event.preventDefault(); event.stopPropagation();
-        stopConnectMode(); selectItem('edge', edge.id); deleteInspectedEdge();
-      });
-      item.appendChild(button); fragment.appendChild(item);
-    }
-    list.replaceChildren(fragment);
-    if (focusedId) list.querySelector(`[data-edge-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
   }
 
   function deleteInspectedEdge() {
     if (selected?.type !== 'edge') return;
-    const list = document.getElementById('connectionsList');
-    const index = [...list.querySelectorAll('button')].findIndex(button => button.dataset.edgeId === selected.id);
     deleteSelection();
-    const buttons = list.querySelectorAll('button');
-    (buttons[Math.max(0, Math.min(index, buttons.length - 1))] || document.getElementById('connectionsTitle')).focus();
+    el.canvas.focus();
   }
 
   function renderImagePreview(node) {
@@ -3347,6 +3850,53 @@
     scheduleSave();
   }
 
+  function formatZoomPercent(percent) {
+    return percent < .01 ? percent.toExponential(1).replace('.', ',')
+      : percent.toLocaleString('fr-FR', { useGrouping: false, maximumFractionDigits: 2 });
+  }
+
+  function parseZoomPercent(value) {
+    const text = value.trim().replace(/%$/, '').replace(/\s/g, '').replace(',', '.');
+    const percent = Number(text);
+    return /^\+?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text) && Number.isFinite(percent) && percent > 0 ? percent : null;
+  }
+
+  function updateZoomInput(force = false) {
+    if (!force && document.activeElement === el.zoomValue) return;
+    zoomInputDirty = false;
+    el.zoomValue.value = formatZoomPercent(state.view.scale * 100);
+  }
+
+  function applyZoomInput() {
+    const percent = parseZoomPercent(el.zoomValue.value);
+    if (percent === null) {
+      updateZoomInput(true);
+      showToast('Saisissez un pourcentage de zoom supérieur à zéro.');
+      return false;
+    }
+    setZoom(percent / 100);
+    updateZoomInput(true);
+    return true;
+  }
+
+  function updateTimelineZoomInput(force = false) {
+    if (!force && document.activeElement === el.timelineZoomValue) return;
+    timelineZoomInputDirty = false;
+    el.timelineZoomValue.value = formatZoomPercent(normalizeTimelineZoom(state.timelineZoom) * 100);
+  }
+
+  function applyTimelineZoomInput() {
+    const percent = parseZoomPercent(el.timelineZoomValue.value);
+    if (percent === null) {
+      updateTimelineZoomInput(true);
+      showToast('Saisissez un pourcentage de zoom supérieur à zéro.');
+      return false;
+    }
+    setTimelineZoom(percent / 100);
+    updateTimelineZoomInput(true);
+    return true;
+  }
+
   function onWheel(event) {
     event.preventDefault();
     const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.canvas.clientHeight : 1);
@@ -3404,7 +3954,6 @@
     edge.label = el.edgeLabel.value.slice(0, 200);
     renderEdges();
     renderSelection();
-    renderConnectionsList();
     scheduleSave();
   }
 
@@ -3541,7 +4090,6 @@
     node.richText = mergeRichRuns(chars);
     node.text = chars.map(char => char.text).join('');
     const nextTarget = { ...target, start: moveOffset(target.start), end: moveOffset(target.end) };
-    renderConnectionsList();
     el.nodeText.value = node.text;
     if (editor) paintRichText(editor, node);
     if (target.source === 'node' && editor?.isContentEditable) restoreEditorSelection(editor, nextTarget);
@@ -3689,7 +4237,6 @@
     el.nodeText.value = node.text;
     editor.classList.toggle('empty', !node.text.trim());
     updatePanelTextFormats();
-    renderConnectionsList();
     renderEdges(); scheduleSave();
   }
 
@@ -3776,7 +4323,6 @@
       paintRichText(dom, node);
       dom.classList.toggle('empty', !node.text.trim());
     }
-    renderConnectionsList();
     renderEdges();
     scheduleSave();
   }
@@ -3901,17 +4447,9 @@
         && !confirmLargeImport(`${imported.nodes.length.toLocaleString('fr-FR')} étiquettes, ${imported.edges.length.toLocaleString('fr-FR')} liaisons`)) return;
       // Only parsing/validation failures are reported as a rejected import.
       // At that boundary neither the current map nor its history has changed.
-      pushHistory();
-      state = imported;
-      searchIndex = -1;
-      explorationNodeId = null;
-      selected = null;
-      selectedNodeIds.clear();
-      stopConnectMode();
-      renderAll();
-      scheduleSave();
+      if (!createLibraryMap(imported)) return;
       fitView();
-      showToast('Carte ouverte avec succès.');
+      if (!localSaveProblem) showToast('Carte ajoutée à Mes cartes.');
     };
     reader.onerror = () => {
       el.importInput.value = '';
@@ -4113,18 +4651,14 @@
   }
 
   function resetMap() {
-    pushHistory();
-    state = createEmptyState();
-    searchIndex = -1;
-    explorationNodeId = null;
-    selected = null;
-    selectedNodeIds.clear();
-    stopConnectMode();
-    renderAll();
-    scheduleSave();
-    saveLocal();
+    const map = createEmptyState();
+    const rect = el.canvas.getBoundingClientRect();
+    map.view.x = rect.width / 2; map.view.y = rect.height / 2;
+    if (!createLibraryMap(map)) return false;
     el.newModal.close();
-    showToast('Nouvelle carte créée.');
+    if (!saveDirty) showToast('Nouvelle carte créée. Retrouvez l’ancienne dans Mes cartes.');
+    focusMapTitle();
+    return true;
   }
 
   function showToast(message) {
@@ -4146,17 +4680,33 @@
 
   function onKeyDown(event) {
     // Let the modal handle text input, Enter, Escape and its own focus loop.
-    if (el.eventDialog.open || el.newModal.open || document.getElementById('layoutDialog').open) return;
+    if (el.eventDialog.open || el.newModal.open || document.getElementById('layoutDialog').open || document.getElementById('libraryDialog').open) return;
     if (event.isComposing) return;
     const ctrl = event.ctrlKey || event.metaKey;
     if (ctrl && event.key.toLowerCase() === 'f') {
-      event.preventDefault(); openSearch(); return;
+      event.preventDefault();
+      if (document.getElementById('searchPanel').hidden) openSearch(); else closeSearch();
+      return;
     }
     if (event.key === 'F3') {
+      closeTimelineFilters(false);
+      closeLibraryMenu(false);
       event.preventDefault(); nextSearchResult(event.shiftKey ? -1 : 1); return;
     }
+    if (!document.getElementById('libraryMenu').hidden) {
+      if (event.key === 'Escape') { event.preventDefault(); closeLibraryMenu(); }
+      return;
+    }
+    if (!document.getElementById('timelineFilterPanel').hidden) {
+      if (event.key === 'Escape') { event.preventDefault(); closeTimelineFilters(); }
+      return;
+    }
+    if (event.target === el.zoomValue || event.target === el.timelineZoomValue) {
+      if (ctrl && event.key.toLowerCase() === 's') { event.preventDefault(); exportJson(); }
+      return;
+    }
     const searchPanel = document.getElementById('searchPanel');
-    if (event.key === 'Escape' && !searchPanel.hidden) {
+    if (event.key === 'Escape' && (!searchPanel.hidden || (searchHighlightQuery && !isTypingTarget(event.target)))) {
       event.preventDefault(); closeSearch(); return;
     }
     if (searchPanel.contains(event.target)) {
@@ -4282,13 +4832,19 @@
   document.getElementById('searchInput').addEventListener('input', () => {
     searchIndex = -1; searchLimit = 50; queueSearchRefresh();
   });
+  if (typeof MutationObserver !== 'undefined') {
+    const searchObserver = new MutationObserver(queueSearchHighlights);
+    for (const target of [el.nodes, el.edges]) searchObserver.observe(target, { childList: true, characterData: true, subtree: true });
+  }
   document.getElementById('searchMoreBtn').addEventListener('click', () => {
     const firstNew = searchLimit;
     searchLimit += 50; refreshSearchResults();
     document.querySelector(`[data-search-index="${firstNew}"]`)?.focus();
   });
   document.addEventListener('pointerdown', event => {
-    if (!document.getElementById('searchPanel').hidden && !event.target.closest('#searchPanel, #searchBtn')) closeSearch(false);
+    if (!document.getElementById('searchPanel').hidden && !event.target.closest('#searchPanel, #searchBtn')) closeSearch(false, false);
+    if (!document.getElementById('libraryMenu').hidden && !document.getElementById('libraryControl').contains(event.target)) closeLibraryMenu(false);
+    if (!document.getElementById('timelineFilterPanel').hidden && !event.target.closest('#timelineFilterPanel, #timelineFilterBtn')) closeTimelineFilters(false);
   }, true);
 
   el.addNodeBtn.addEventListener('click', addNodeAtCenter);
@@ -4300,8 +4856,22 @@
   el.redoBtn.addEventListener('click', redo);
   el.newBtn.addEventListener('click', () => {
     hideTimelinePreview(); closeFontSizeMenu(); formatPopup.hidden = true;
+    document.getElementById('newMapStatus').textContent = '';
     el.newModal.showModal(); el.cancelNewBtn.focus();
   });
+  document.getElementById('libraryBtn').addEventListener('click', () => {
+    if (document.getElementById('libraryMenu').hidden) openLibraryMenu(); else closeLibraryMenu();
+  });
+  document.getElementById('libraryBtn').addEventListener('keydown', event => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); openLibraryMenu(); }
+  });
+  document.getElementById('libraryMenu').addEventListener('keydown', onLibraryMenuKeyDown);
+  document.getElementById('libraryControl').addEventListener('focusout', event => {
+    if (event.relatedTarget && !document.getElementById('libraryControl').contains(event.relatedTarget)) closeLibraryMenu(false);
+  });
+  document.getElementById('manageLibraryBtn').addEventListener('click', openLibrary);
+  document.getElementById('closeLibraryBtn').addEventListener('click', () => document.getElementById('libraryDialog').close());
+  document.getElementById('libraryNewBtn').addEventListener('click', resetMap);
   el.cancelNewBtn.addEventListener('click', () => el.newModal.close());
   el.confirmNewBtn.addEventListener('click', resetMap);
   el.importBtn.addEventListener('click', () => el.importInput.click());
@@ -4312,7 +4882,18 @@
   el.fitBtn.addEventListener('click', fitView);
   el.zoomInBtn.addEventListener('click', () => setZoom(state.view.scale * 1.15));
   el.zoomOutBtn.addEventListener('click', () => setZoom(state.view.scale / 1.15));
-  el.zoomValue.addEventListener('click', () => setZoom(1));
+  el.zoomValue.addEventListener('focus', () => { updateZoomInput(true); el.zoomValue.select(); });
+  el.zoomValue.addEventListener('input', () => { zoomInputDirty = true; });
+  el.zoomValue.addEventListener('blur', () => { if (zoomInputDirty) applyZoomInput(); else updateZoomInput(true); });
+  el.zoomValue.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation();
+      if (event.key === 'Escape') updateZoomInput(true);
+      else if (zoomInputDirty) applyZoomInput();
+      el.zoomValue.blur();
+    }
+  });
   el.inspectorToggle.addEventListener('click', () => {
     const open = el.inspector.classList.toggle('mobile-open');
     el.inspectorToggle.setAttribute('aria-expanded', String(open));
@@ -4334,6 +4915,10 @@
   el.nodeEventAt.addEventListener('input', changeNodeEvent);
   document.getElementById('nodeEventEndAt').addEventListener('input', changeNodeEvent);
   document.getElementById('nodeEventKind').addEventListener('change', changeNodeEventKind);
+  document.getElementById('nodeEventVisible').addEventListener('click', () => {
+    const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
+    if (node) setTimelineVisibility([node.id], !isTimelineVisible(node));
+  });
   el.removeEventBtn.addEventListener('click', () => {
     const node = selected?.type === 'node' && selectedNodeIds.size === 1 ? getNode(selected.id) : null;
     if (!node || !node.eventAt) return;
@@ -4370,14 +4955,31 @@
   el.timelineScroll.addEventListener('scroll', hideTimelinePreview);
   el.timelineZoomOut.addEventListener('click', () => setTimelineZoom(normalizeTimelineZoom(state.timelineZoom) * .8));
   el.timelineZoomIn.addEventListener('click', () => setTimelineZoom(normalizeTimelineZoom(state.timelineZoom) * 1.25));
-  el.timelineZoomReset.addEventListener('click', () => setTimelineZoom(1));
-  document.getElementById('timelinePeriodsToggle').addEventListener('click', () => {
-    state.timelinePeriodsExpanded = !state.timelinePeriodsExpanded;
-    el.timelineScroll.scrollTop = 0;
-    applyTimelineZoom();
-    scheduleSave();
+  el.timelineZoomValue.addEventListener('focus', () => { updateTimelineZoomInput(true); el.timelineZoomValue.select(); });
+  el.timelineZoomValue.addEventListener('input', () => { timelineZoomInputDirty = true; });
+  el.timelineZoomValue.addEventListener('blur', () => { if (timelineZoomInputDirty) applyTimelineZoomInput(); else updateTimelineZoomInput(true); });
+  el.timelineZoomValue.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Enter' || event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation();
+      if (event.key === 'Escape') updateTimelineZoomInput(true);
+      else if (timelineZoomInputDirty) applyTimelineZoomInput();
+      el.timelineZoomValue.blur();
+    }
+  });
+  document.getElementById('timelinePeriodsToggle').addEventListener('change', event => {
+    setTimelineVisibility(timelineEntries().filter(isPeriod).map(node => node.id), event.target.checked);
+  });
+  document.getElementById('timelineFilterBtn').addEventListener('click', () => {
+    if (document.getElementById('timelineFilterPanel').hidden) openTimelineFilters(); else closeTimelineFilters();
+  });
+  document.getElementById('timelineSelectAll').addEventListener('click', () => setTimelineVisibility(timelineEntries().map(node => node.id), true));
+  document.getElementById('timelineDeselectAll').addEventListener('click', () => setTimelineVisibility(timelineEntries().map(node => node.id), false));
+  document.getElementById('timelineFilterPanel').addEventListener('focusout', event => {
+    if (event.relatedTarget && !document.getElementById('timelineFilterPanel').contains(event.relatedTarget) && event.relatedTarget !== document.getElementById('timelineFilterBtn')) closeTimelineFilters(false);
   });
   el.timelineScroll.closest('.timeline').addEventListener('wheel', event => {
+    if (event.target.closest('#timelineFilterPanel')) return;
     if (event.deltaY === 0) return;
     // Let the scroll container reveal every period; keep zoom on the event
     // axis, on Ctrl/Meta + wheel, and when the period list already fits.
@@ -4405,7 +5007,7 @@
   document.getElementById('downloadRecoveryBtn').addEventListener('click', downloadRecoveryCopy);
   document.getElementById('restartLocalSaveBtn').addEventListener('click', restartLocalSaving);
   window.addEventListener('storage', event => {
-    if (event.key === STORAGE_KEY || event.key === null) checkLocalSaveConflict();
+    if (event.key === mapStorageKey(activeMapId) || event.key === LIBRARY_KEY || event.key === null) checkLocalSaveConflict();
   });
   window.addEventListener('beforeunload', beforePageUnload);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });

@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { KEY, makePage, sharedStorage } = require('./helpers/app-harness.cjs');
+const { KEY, mapKey, makePage, sharedStorage } = require('./helpers/app-harness.cjs');
 
 function map(nodeCount, edgeCount = 0) {
   const nodes = Array.from({ length: nodeCount }, (_, i) => ({
@@ -38,15 +38,18 @@ async function exportMap(data) {
 for (const [nodes, edges, confirmations] of [[2000, 0, 0], [2001, 0, 1], [143, 10000, 0], [143, 10001, 1], [2001, 10001, 1]]) {
   test(`A real JSON export with ${nodes} nodes / ${edges} edges reopens intact with ${confirmations} warning(s)`, async () => {
     const exported = await exportMap(map(nodes, edges));
-    const target = makePage(); const prompts = [];
+    const target = makePage(); await target.start(); const prompts = [];
     target.window.confirm = message => { prompts.push(message); return true; };
     target.api.importJsonFile({ size: exported.blob.size }); target.readers[0].complete(exported.text);
     assert.equal(prompts.length, confirmations);
     assert.ok(contents(target.api.state) === exported.expected, 'All exported content and metadata must survive import');
-    assert.equal(target.api.historyLength, 1);
-    assert.match(target.messages.at(-1), /succès/);
-    target.api.undo(); assert.equal(target.api.state.nodes.length, 0);
-    target.api.redo(); assert.ok(contents(target.api.state) === exported.expected);
+    assert.equal(target.api.historyLength, 0);
+    assert.match(target.messages.at(-1), /ajoutée à Mes cartes/);
+    target.api.undo(); assert.ok(contents(target.api.state) === exported.expected);
+    const importedId = target.api.activeMapId;
+    target.api.openLibraryMap('legacy'); assert.equal(target.api.state.nodes.length, 0);
+    target.api.openLibraryMap(importedId); assert.ok(contents(target.api.state) === exported.expected);
+    await target.close();
   });
 }
 
@@ -56,25 +59,28 @@ test('An exported JSON larger than 32 MiB reopens without truncating its text or
   data.nodes[0].text = longText; data.nodes[0].richText = [{ text: longText, bold: true }];
   const exported = await exportMap(data);
   assert.ok(exported.blob.size > 32 * 1024 * 1024);
-  const target = makePage(); let confirmations = 0;
+  const target = makePage(); await target.start(); let confirmations = 0;
   target.window.confirm = () => { confirmations++; assert.equal(target.readers.length, 0); return true; };
   target.api.importJsonFile({ size: exported.blob.size }); target.readers[0].complete(exported.text);
   assert.equal(confirmations, 1);
   assert.ok(contents(target.api.state) === exported.expected, 'Large exported text and styling remain complete');
+  await target.close();
 });
 
-test('Accepting the file-size warning also covers high graph counts, including versionless legacy maps', () => {
-  const target = makePage(); const data = map(2001, 10001); delete data.version;
+test('Accepting the file-size warning also covers high graph counts, including versionless legacy maps', async () => {
+  const target = makePage(); await target.start(); const data = map(2001, 10001); delete data.version;
   let confirmations = 0; target.window.confirm = () => { confirmations++; return true; };
   target.api.importJsonFile({ size: 32 * 1024 * 1024 + 1 }); target.readers[0].complete(JSON.stringify(data));
   assert.equal(confirmations, 1);
   assert.equal(target.api.state.nodes.length, 2001); assert.equal(target.api.state.edges.length, 10001);
+  await target.close();
 });
 
-test('Exactly 32 MiB does not trigger a size warning', () => {
-  const target = makePage(); target.window.confirm = () => { throw Error('Unexpected warning at the threshold'); };
+test('Exactly 32 MiB does not trigger a size warning', async () => {
+  const target = makePage(); await target.start(); target.window.confirm = () => { throw Error('Unexpected warning at the threshold'); };
   target.api.importJsonFile({ size: 32 * 1024 * 1024 }); target.readers[0].complete(JSON.stringify(map(1)));
   assert.equal(target.api.state.nodes.length, 1);
+  await target.close();
 });
 
 test('Declining a large graph preserves storage, undo and redo, and allows the same file to be retried', async () => {
@@ -90,7 +96,8 @@ test('Declining a large graph preserves storage, undo and redo, and allows the s
   target.api.redo(); assert.equal(target.api.state.title, 'Modification');
   target.window.confirm = () => true;
   target.api.importJsonFile({ size: file.blob.size }); target.readers[1].complete(file.text); target.flushTimers();
-  assert.equal(JSON.parse(target.storage.getItem(KEY)).nodes.length, 2001);
+  assert.equal(JSON.parse(target.storage.getItem(mapKey(target.api.activeMapId))).nodes.length, 2001);
+  assert.equal(JSON.parse(target.storage.getItem(KEY)).nodes.length, 1);
   await target.close();
 });
 

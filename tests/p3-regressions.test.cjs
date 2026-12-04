@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { makePage, sharedStorage, KEY } = require('./helpers/app-harness.cjs');
+const { makePage, sharedStorage, KEY, mapKey } = require('./helpers/app-harness.cjs');
 
 function graph() {
   return { version: 1, title: 'Carte originale',
@@ -11,16 +11,20 @@ function graph() {
     view: { x: 10, y: 20, scale: 1 }, timelineZoom: 2, timelineZoomMode: 'fit', timelinePeriodsExpanded: true };
 }
 
-test('Undoing an import restores title, timeline settings and exported file name; redo restores the import', async () => {
+test('Switching after an import restores each map title, timeline settings and exported file name', async () => {
   const page = makePage(sharedStorage(JSON.stringify(graph()))); await page.start();
-  const original = JSON.stringify(page.api.state);
   const incoming = { ...graph(), title: 'Carte importée', timelinePeriodsExpanded: false, timelineZoom: 1 };
   page.api.importJsonFile({ size: 1000 }); page.readers[0].complete(JSON.stringify(incoming));
-  page.api.undo(); assert.equal(JSON.stringify(page.api.state), original);
+  const importedId = page.api.activeMapId;
+  page.api.openLibraryMap('legacy');
+  assert.equal(page.api.state.title, 'Carte originale');
+  assert.equal(page.api.state.timelineZoom, 2);
+  assert.equal(page.api.state.timelinePeriodsExpanded, true);
   page.api.exportJson(); assert.equal(page.downloads.at(-1).filename, 'Carte-originale.mindmap.json');
-  page.api.redo(); assert.equal(page.api.state.title, 'Carte importée');
+  page.api.openLibraryMap(importedId); assert.equal(page.api.state.title, 'Carte importée');
   assert.equal(page.api.state.timelinePeriodsExpanded, false);
-  page.flushTimers(); assert.equal(JSON.parse(page.storage.getItem(KEY)).title, 'Carte importée');
+  page.flushTimers(); assert.equal(JSON.parse(page.storage.getItem(mapKey(importedId))).title, 'Carte importée');
+  assert.equal(JSON.parse(page.storage.getItem(KEY)).title, 'Carte originale');
   await page.close();
 });
 
@@ -36,8 +40,8 @@ test('History isolates mutable nodes, rich-text runs, edges and view in both dir
   assert.equal(snap.view.scale, 1);
 });
 
-test('Image replacement, removal and new-map operations retain exact prior images and metadata on undo', () => {
-  const page = makePage(); const { api } = page; api.state = graph();
+test('Image edits remain undoable and creating another map preserves the images and metadata', async () => {
+  const page = makePage(sharedStorage(JSON.stringify(graph()))); await page.start(); const { api } = page;
   const imageA = 'data:image/png;base64,' + 'A'.repeat(512 * 1024);
   const imageB = 'data:image/png;base64,' + 'B'.repeat(512 * 1024);
   api.state.nodes[0].image = imageA; api.pushHistory(); api.state.nodes[0].image = imageB;
@@ -45,8 +49,10 @@ test('Image replacement, removal and new-map operations retain exact prior image
   api.undo(); assert.equal(api.state.nodes[0].image, imageA);
   api.redo(); assert.equal(api.state.nodes[0].image, imageB);
   api.resetMap(); assert.equal(api.state.nodes.length, 0);
-  api.undo(); assert.equal(api.state.nodes[0].image, imageB); assert.equal(api.state.title, 'Carte originale');
+  api.undo(); assert.equal(api.state.nodes.length, 0);
+  api.openLibraryMap('legacy'); assert.equal(api.state.nodes[0].image, imageB); assert.equal(api.state.title, 'Carte originale');
   assert.equal(api.state.timelinePeriodsExpanded, true);
+  await page.close();
 });
 
 test('History stays bounded at 80 steps and a new edit discards the redo branch', () => {

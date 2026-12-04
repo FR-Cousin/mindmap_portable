@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { Worker } = require('node:worker_threads');
-const { KEY, makePage, sharedStorage, settle } = require('./helpers/app-harness.cjs');
+const { KEY, mapKey, makePage, sharedStorage, settle } = require('./helpers/app-harness.cjs');
 
 function graph() {
   return { version: 1, nodes: [
@@ -72,12 +72,18 @@ test('A file read failure preserves the map and allows retrying the same file', 
   assert.equal(input.value, ''); assert.match(page.messages.at(-1), /Impossible de lire/);
 });
 
-test('Valid import is persisted and can be undone', async () => {
+test('Valid import is persisted as another map while its predecessor remains available', async () => {
   const page = makePage(sharedStorage(JSON.stringify(graph()))); await page.start();
   const imported = { version: 1, nodes: [{ id: 'new', text: 'Import accepté' }], edges: [] };
   page.api.importJsonFile({ size: 100 }); page.readers[0].complete(JSON.stringify(imported)); page.flushTimers();
-  assert.equal(JSON.parse(page.storage.getItem(KEY)).nodes[0].id, 'new');
+  const importedId = page.api.activeMapId;
+  assert.notEqual(importedId, 'legacy');
+  assert.equal(JSON.parse(page.storage.getItem(mapKey(importedId))).nodes[0].id, 'new');
+  assert.equal(JSON.parse(page.storage.getItem(KEY)).nodes[0].id, 'a');
   page.api.undo(); page.flushTimers();
+  assert.equal(page.api.state.nodes[0].id, 'new');
+  page.api.openLibraryMap('legacy');
+  assert.equal(page.api.state.nodes[0].id, 'a');
   assert.equal(JSON.parse(page.storage.getItem(KEY)).nodes[0].id, 'a');
   await page.close();
 });
@@ -165,10 +171,10 @@ test('PNG draws whole styled fragments and never splits a grapheme at a line bre
   assert.ok(calls[2].y > calls[1].y);
 });
 
-test('Global map shortcuts are inert while either new-map or layout dialog is open', () => {
+test('Global map shortcuts are inert while a map-management or layout dialog is open', () => {
   const page = makePage(); page.api.state = graph(); page.api.select('a');
   const original = JSON.stringify(page.api.state);
-  for (const id of ['newModal', 'layoutDialog']) {
+  for (const id of ['newModal', 'layoutDialog', 'libraryDialog']) {
     const dialog = page.document.getElementById(id); dialog.showModal();
     for (const key of ['n', 'Delete', 'z', 'Escape', '+']) {
       page.api.onKeyDown({ key, ctrlKey: key === 'z', target: {}, preventDefault() { throw Error('Map consumed a modal key'); } });

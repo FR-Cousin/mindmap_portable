@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { KEY, PREFIX, html, makePage, sharedStorage, lockManager, settle } = require('./helpers/app-harness.cjs');
+const { KEY, PREFIX, LIBRARY_KEY, mapKey, makePage, sharedStorage, lockManager, settle } = require('./helpers/app-harness.cjs');
 
 function map(text = 'Version initiale', runs) {
   return { version: 1, title: 'Essai', nodes: [{ id: 'n1', x: 0, y: 0, width: 210, text,
@@ -176,14 +176,21 @@ test('Closing before the debounce expires flushes the most recent edit', async (
   await page.close();
 });
 
-test('New map replaces the local save only after its explicit action and remains undoable', async () => {
+test('New map has an independent save and preserves the previous map in the library', async () => {
   const page = makePage(sharedStorage(JSON.stringify(map()))); await page.start();
+  const original = page.storage.getItem(KEY);
   page.api.resetMap();
-  assert.equal(JSON.parse(page.storage.getItem(KEY)).nodes.length, 0);
+  const newId = page.api.activeMapId;
+  assert.notEqual(newId, 'legacy');
+  assert.equal(JSON.parse(page.storage.getItem(mapKey(newId))).nodes.length, 0);
+  assert.equal(page.storage.getItem(KEY), original);
+  assert.deepEqual(JSON.parse(page.storage.getItem(LIBRARY_KEY)).ids, ['legacy', newId]);
   page.api.undo(); page.flushTimers();
+  assert.equal(page.api.state.nodes.length, 0);
+  assert.equal(page.api.historyLength, 0);
+  page.api.openLibraryMap('legacy');
   assert.equal(JSON.parse(page.storage.getItem(KEY)).nodes[0].text, 'Version initiale');
-  assert.match(html, /sa sauvegarde locale si celle-ci est active/);
-  assert.doesNotMatch(html, /La carte actuelle reste enregistrée localement/);
+  assert.equal(page.api.state.nodes[0].text, 'Version initiale');
   await page.close();
 });
 
